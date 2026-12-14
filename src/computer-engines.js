@@ -233,11 +233,14 @@
     );
   }
 
-  function evaluateTerminalState(state, perspectiveColor, analysis) {
+  function evaluateTerminalState(state, perspectiveColor, analysis, ply) {
     var nextAnalysis = analysis || engine.analyzeState(state);
+    var mateScore;
 
     if (nextAnalysis.status === "checkmate") {
-      return nextAnalysis.winner === perspectiveColor ? WIN_SCORE : -WIN_SCORE;
+      // Prefer the earliest forced win and the longest defence against mate.
+      mateScore = WIN_SCORE - (ply || 0);
+      return nextAnalysis.winner === perspectiveColor ? mateScore : -mateScore;
     }
 
     if (nextAnalysis.status === "stalemate") {
@@ -535,6 +538,8 @@
   function moveBonus(move, promotionChoice, nextAnalysis, rules) {
     var bonus = 0;
     var moverValue = getPieceValue(move.piece.type, rules);
+
+    if (nextAnalysis.status !== "active") return 0;
 
     if (move.capture) {
       bonus += Math.round(getPieceValue(move.capture.piece.type, rules) * 0.18);
@@ -1033,13 +1038,8 @@
   }
 
   function evaluateLeafState(state, context, analysis) {
-    var terminalScore = evaluateTerminalState(state, context.rootColor, analysis);
     var modelScore;
     var heuristicScore;
-
-    if (terminalScore !== null) {
-      return terminalScore;
-    }
 
     heuristicScore = scoreHeuristicState(state, context.rootColor, analysis);
 
@@ -1053,6 +1053,8 @@
       return heuristicScore;
     }
 
+    // A model estimate must never outrank a proven mate.
+    modelScore = Math.max(-WIN_SCORE / 2, Math.min(WIN_SCORE / 2, modelScore));
     if (context.modelBlendWeight >= 1) {
       return modelScore;
     }
@@ -1111,16 +1113,24 @@
     var bestScore;
     var childScore;
     var maximizing = state.turn === context.rootColor;
+    var initialAlpha = alpha;
+    var initialBeta = beta;
 
     cached = key && context.transposition.get(key);
 
-    if (cached && cached.depth >= depth) {
-      return cached.score + context.rootBonus;
+    // Static evaluations are shared. A backed-up score can include both a
+    // distance from the root and a bonus for that particular first move.
+    if (cached && cached.depth === 0 && depth === 0) return cached.score + context.rootBonus;
+    if (cached && cached.depth >= depth && cached.ply === ply && cached.bonus === context.rootBonus) {
+      return cached.score;
     }
 
     analysis = analysis || engine.analyzeState(state);
 
-    if (depth > 0 && analysis.status === "active") {
+    if (analysis.status !== "active") {
+      return evaluateTerminalState(state, context.rootColor, analysis, ply);
+    }
+    if (depth > 0) {
       candidates = orderCandidates(state, expandMoveCandidates(state), null, context, ply);
     }
     if (!candidates || candidates.length === 0) {
@@ -1158,7 +1168,10 @@
       }
     }
 
-    if (key) context.transposition.set(key, {depth: depth, score: bestScore});
+    // A cutoff only gives a bound, which could hide a shorter mate.
+    if (key && bestScore > initialAlpha && bestScore < initialBeta) {
+      context.transposition.set(key, {depth: depth, score: bestScore, ply: ply, bonus: context.rootBonus});
+    }
     return bestScore;
   }
 
@@ -1207,7 +1220,6 @@
     var nextState;
     var nextAnalysis;
     var score;
-    var bonus;
     var bestSelection;
     var leafEvaluator;
     var orderingEvaluator;
@@ -1247,17 +1259,15 @@
           checkSearchBudget(context);
           nextState = engine.applyMove(state, orderedCandidates[candidateIndex].move, orderedCandidates[candidateIndex].promotion);
           nextAnalysis = engine.analyzeState(nextState);
-          bonus = moveBonus(
+          // Only active leaves get a move bonus. Checks and captures cannot
+          // break ties between mates or change the value of a draw.
+          context.rootBonus = moveBonus(
             orderedCandidates[candidateIndex].move,
             orderedCandidates[candidateIndex].promotion,
             nextAnalysis,
             state.rules
           );
-          // Keep draws and repetitions neutral even when the first move
-          // gives check, wraps or captures the last piece.
-          if (context.positionCounts || context.bareKingsDraw) context.rootBonus = bonus;
           score = alphaBeta(nextState, depth - 1, -Infinity, Infinity, context, 1);
-          if (!context.positionCounts && !context.bareKingsDraw) score += bonus;
           scoredCandidates.push({
             candidate: orderedCandidates[candidateIndex],
             score: score

@@ -47,7 +47,9 @@ flowchart TD
     Mix --> Score
 ```
 
-[The rules engine](../src/engine.js) generates legal moves. The [search](../src/computer-engines.js) considers each promotion separately, searches one half-move deep, then two, and so on. It caches scores in a transposition table. At the root it also applies small bonuses for moves such as castling and giving check.
+[The rules engine](../src/engine.js) generates legal moves. The [search](../src/computer-engines.js) considers each promotion separately, searches one half-move deep, then two, and so on. It caches scores in a transposition table. If the game is still going at the end of a line, the first move gets small bonuses for things like castling and giving check.
+
+I used to give the engine a million points for checkmate. It was quite happy to collect them eight moves later. Now I deduct one point per half-move to mate. If it’s going to lose, it gets the same incentive to put it off. Neither the network nor the move bonuses get a say once the game is over.
 
 If time runs out partway through a depth, the engine uses the last depth it finished. If it couldn’t finish even one, it has already picked a move using the one-ply heuristic. You can play that heuristic on its own by selecting **Heuristic**.
 

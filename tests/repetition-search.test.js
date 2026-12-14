@@ -4,8 +4,37 @@ const {ChessGame, createStateFromPieces, algebraicToCoord} = require("../src/eng
 const {playMove, rulesFor} = require("../src/challenges.js");
 const {repetitionKey, searchPosition} = require("../src/computer-engines.js");
 const {matchStatus, playMatch} = require("../scripts/match-play.js");
+const {simpleMoveToUci} = require("../scripts/ai-common.js");
 
 const cycle = ["g1f3", "g8f6", "f3g1", "f6g8"];
+
+test("the search takes immediate mate on all 16 turns where it previously delayed", () => {
+  const pilot = require("../experiments/results/friendly-fire-kamikaze-v1/normal-pilot-extended.json");
+  for (const [id, first] of [["22-55-masked-w", 68], ["22-55-rules-w", 77]]) {
+    const row = pilot.games.find(game => game.gameId === id);
+    const game = new ChessGame(rulesFor(row.mask));
+    const visits = new Map();
+    for (const [i, uci] of row.replay.split(".").slice(1).entries()) {
+      assert.equal(matchStatus(game, visits, 240), "active");
+      const move = (i + 1) / 2;
+      if (game.state.turn === "b" && move >= first && move < first + 8) {
+        const result = searchPosition(game.state, {positionCounts: visits, bareKingsDraw: true,
+          maxDepth: 3, includeRootScores: true});
+        assert.equal(result.depth, 3);
+        assert.equal(result.score, 999999);
+        if (move === first) {
+          const scores = Object.fromEntries(result.rootCandidates.map(m => [m.uci, m.score]));
+          assert.equal(scores.g5f6, 999999); // Qf6#
+          assert.equal(scores.g5f5, 999997); // Qf5+ forces mate two plies later.
+        }
+        playMove(game, simpleMoveToUci(result.move));
+        assert.equal(game.analysis.status, "checkmate");
+        game.undo();
+      }
+      playMove(game, uci);
+    }
+  }
+});
 
 function search(state, positionCounts, maxDepth, leafEvaluator) {
   const result = searchPosition(state, {positionCounts, maxDepth, leafEvaluator, includeRootScores: true});
