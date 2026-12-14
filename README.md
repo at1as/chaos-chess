@@ -42,6 +42,8 @@ node scripts/compare-openings.js     # All 31 variants
 
 I don’t know yet. In two earlier tests against my original search engine, the hybrid won five variant games and lost two. I stopped the other 69 after 30 moves apiece. I’d originally counted those as draws. I also found that 141 of the 281 validation positions had identical inputs in training. [Here’s what I got wrong.](docs/experiment-log.md#a-correction-to-the-may-results)
 
+I doubled the move limit for [24 games with the new networks](docs/experiment-log.md#how-many-games-finish-at-normal). Six ended in checkmate. In the other 18 the same position came up three times before either side ran out of moves.
+
 ## What if I teach it two rules separately?
 
 I trained a new network on games with Friendly fire and games with Kamikaze. I left out [all eight variants](docs/variant-dataset.md) where both were switched on. Then I asked it to score 2,490 positions from those eight variants.

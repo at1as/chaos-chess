@@ -1,0 +1,133 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {ChessGame, analyzeState, createStateFromPieces} = require("../src/engine.js");
+const {decodeGame, maskFor, playMove, rulesFor} = require("../src/challenges.js");
+const {completedScore, matchStatus, playMatch, positionKey} = require("../scripts/match-play.js");
+const {schedule, settings, candidateOptions, verifyGame, summarize} = require("../scripts/match-pilot.js");
+const {countPairs} = require("../scripts/report-match-pilot.js");
+
+test("the initial position counts, the second appearance plays on and the third stops", () => {
+  const cycle = ["g1f3", "g8f6", "f3g1", "f6g8"];
+  const play = opening => playMatch({rules: rulesFor(0), maxPlies: opening.length, opening});
+  assert.equal(play(cycle).summary.status, "moveLimit");
+  assert.equal(play(cycle.concat(cycle)).summary.status, "repetition");
+  assert.throws(() => play(cycle.concat(cycle, "b1c3")), /Opening extends/);
+  assert.equal(completedScore(0, 0, 0), null);
+});
+
+test("a repeat needs the same turn, castling rights, rules and usable en passant captures", () => {
+  const key = encoded => positionKey(decodeGame(encoded));
+  assert.equal(key("0.e2e4"), key("0.e2e4.g8f6.g1f3.f6g8.f3g1"));
+  assert.notEqual(key("0.e2e4.a7a6.e4e5.d7d5"), key("0.e2e4.a7a6.e4e5.d7d5.g1f3.g8f6.f3g1.f6g8"));
+  assert.notEqual(key("0.h2h3.a7a6"), key("0.h2h3.a7a6.h1h2.g8f6.h2h1.f6g8"));
+  assert.notEqual(key("0"), key("2"));
+  const game = new ChessGame();
+  const first = positionKey(game);
+  game.state.turn = "b";
+  assert.notEqual(positionKey(game), first);
+});
+
+test("mate and stalemate take priority over the cap", () => {
+  const mate = playMatch({rules: rulesFor(0), maxPlies: 4, opening: ["f2f3", "e7e5", "g2g4", "d8h4"]});
+  assert.equal(mate.summary.status, "checkmate");
+  assert.equal(mate.summary.winner, "b");
+  const state = createStateFromPieces([
+    {color: "b", type: "k", square: "a8"},
+    {color: "w", type: "k", square: "c6"},
+    {color: "w", type: "q", square: "b6"}
+  ], {turn: "b", castlingRights: {w: {}, b: {}}});
+  assert.equal(matchStatus({state, analysis: analyzeState(state), history: []}, new Map(), 0), "stalemate");
+  assert.equal(completedScore(0, 0, 1), 0.5);
+});
+
+test("pilot schedules only the 24 Normal games with matching opponents, seeds and colours", () => {
+  const jobs = schedule();
+  assert.deepEqual(settings, {moveTime: 600, maxPlies: 120, modelBlendWeight: 0.10});
+  assert.equal(jobs.length, 24);
+  assert.equal(new Set(jobs.map(job => job.gameId)).size, 24);
+  assert.deepEqual([...new Set(jobs.map(job => job.seed))], [53, 54, 55]);
+  const masks = new Set(jobs.map(job => job.mask));
+  assert.equal(masks.size, 4);
+  for (const mask of masks) {
+    const group = jobs.filter(job => job.mask === mask);
+    assert.equal(new Set(group.map(job => job.opening.join("."))).size, 1);
+    assert.equal(new Set(group.map(job => job.seed)).size, 1);
+    const game = decodeGame([mask, ...group[0].opening].join("."));
+    assert.ok(game.state.rules.kamikaze && !game.state.rules.friendlyFire);
+    assert.equal(game.analysis.status, "active");
+    assert.equal(game.history.length, 4);
+    for (const mode of ["rules", "masked", "blind"]) {
+      assert.deepEqual(group.filter(job => job.mode === mode).map(job => job.side).sort(), ["b", "w"]);
+    }
+  }
+});
+
+test("masking keeps the actual board rules intact and passes the right perspective", () => {
+  const {state} = decodeGame("14");
+  const pair = {rules: (s, side) => [maskFor(s.rules), side], blind: () => "blind"};
+  const predict = mode => candidateOptions(pair, mode).leafEvaluator(state, "b");
+  assert.deepEqual(predict("masked"), [0, "b"]);
+  assert.deepEqual(predict("rules"), [14, "b"]);
+  assert.equal(predict("blind"), "blind");
+  assert.equal(maskFor(state.rules), 14);
+});
+
+test("the pilot replays saved moves and rejects stale jobs, false scores and incomplete games", () => {
+  const job = {...schedule()[0], mask: 0, opening: []};
+  const result = playMatch({rules: rulesFor(0), gameId: job.gameId, maxPlies: 4,
+    opening: ["f2f3", "e7e5", "g2g4", "d8h4"]});
+  const moves = result.summary.replay.split(".").slice(1).map((uci, i) =>
+    ({uci, turn: i % 2 ? "b" : "w", ms: 120, nodes: 100, depth: 2}));
+  const record = {job, summary: result.summary, moves};
+  verifyGame(record, job);
+  assert.throws(() => verifyGame(record, {...job, seed: 55}), /Wrong game/);
+  assert.throws(() => verifyGame({...record, summary: {...record.summary, winner: "w"}}, job), /mismatch/);
+  assert.throws(() => verifyGame({...record, moves: moves.slice(0, -1)}, job), /mismatch/);
+  assert.throws(() => verifyGame({...record, moves: [...moves, moves[0]]}, job), /after checkmate/);
+});
+
+test("the pilot isolates unfinished games and scores each candidate from its own side", () => {
+  const result = (side, status, winner = null) => ({job: {side, mode: "rules", mask: 2}, summary: {status, winner}});
+  const report = summarize([
+    result("b", "checkmate", "b"), result("w", "stalemate"),
+    result("w", "moveLimit"), result("b", "repetition")
+  ]);
+  assert.deepEqual(report.totals, {games: 4, finished: 2, wins: 1, losses: 0, stalemates: 1,
+    repetitions: 1, moveLimits: 1, score: 0.75});
+  assert.deepEqual(report.byMode.rules, report.byMask[2]);
+  assert.equal(report.byMode.masked.score, null);
+});
+
+test("the saved pilot results can be checked from the replays without loading any networks", () => {
+  const pilot = require("../experiments/results/friendly-fire-kamikaze-v1/normal-pilot.json");
+  const training = require("../experiments/results/friendly-fire-kamikaze-v1/training.json");
+  assert.deepEqual(pilot.settings, settings);
+  assert.deepEqual(pilot.models, training.runs.map(({file, sha256}) => ({file, sha256})));
+  const jobs = schedule();
+  assert.equal(pilot.games.length, jobs.length);
+  assert.equal(pilot.distinctReplays, new Set(pilot.games.map(g => g.replay)).size);
+  const records = pilot.games.map(({status, winner, plies, replay, ...job}, i) => {
+    assert.deepEqual(job, jobs[i]);
+    const [mask, ...moves] = replay.split(".");
+    assert.equal(Number(mask), job.mask);
+    assert.deepEqual(moves.slice(0, job.opening.length), job.opening);
+    assert.equal(moves.length, plies);
+    const game = new ChessGame(rulesFor(job.mask));
+    const visits = new Map();
+    for (const move of moves) {
+      assert.equal(matchStatus(game, visits, settings.maxPlies), "active");
+      playMove(game, move);
+    }
+    assert.notEqual(status, "active");
+    assert.equal(matchStatus(game, visits, settings.maxPlies), status);
+    assert.equal(game.analysis.winner, winner);
+    return {job, summary: {status, winner}};
+  });
+  const {totals, byMode, byMask, pairsFinished, depths} = pilot;
+  assert.deepEqual(summarize(records), {totals, byMode, byMask});
+  assert.deepEqual(countPairs(records), pairsFinished);
+  assert.equal(2 * pairsFinished.both + pairsFinished.one, totals.finished);
+  const searched = pilot.games.reduce((n, g) => n + g.plies - g.opening.length, 0);
+  const sum = counts => Object.values(counts).reduce((a, b) => a + b, 0);
+  assert.equal(sum(depths.hybrid) + sum(depths.search), searched);
+});

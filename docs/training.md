@@ -68,7 +68,24 @@ node scripts/benchmark-sweep.js --candidate hybrid --reference search \
 
 That’s 40 games, four per seed in each colour. Omit both `--candidate-model` and `--candidate-blend` to play the bundled model at 10%. Use `--rules friendlyFire,kamikaze` to pick a specific combination. Random rules can include ordinary chess.
 
-Run timed matches one at a time. The sweep counts stalemates and unfinished games separately but gives both half a point in the aggregate score. Check how many games finished before drawing any conclusions.
+Run timed matches one at a time. A win is worth one point and a stalemate half a point. Divide by the number of games that ended in checkmate or stalemate. The benchmark stops at the third occurrence of a position or when it hits the move limit. Those games count as unfinished and drop out of the score. If none finish, the sweep prints `n/a` (`null` in JSON).
+
+## The 24-game pilot
+
+You can inspect the schedule without training anything. To play the games, follow [the training instructions](variant-results.md#repeat-the-experiment) through `make train-variants` first.
+
+```sh
+node scripts/match-pilot.js plan
+node --max-old-space-size=464 --max-semi-space-size=16 scripts/match-pilot.js run
+node scripts/match-pilot.js verify
+node scripts/report-match-pilot.js > ml/experiments/normal-pilot-v1/report.json
+```
+
+Each of four openings gets six games. Variant Search plays both colours against each of the three versions of ML Hybrid. Each side gets 600 ms per move (Normal) and up to 60 moves, including the two opening moves each. The network supplies 10% of the hybrid's evaluation.
+
+The runner saves each game in `ml/experiments/normal-pilot-v1/`. Run the same command again to resume after an interruption. It checks the code, Node version, schedule and model checksums before resuming. To start over, pass a new directory to the run, verification and report commands.
+
+Timed searches can pick different moves on a second run. Verification replays the saved moves and checks the results without running a search. The report includes those replays, the number of pairs that finished in both colours and a count of moves at each completed search depth.
 
 ## Other experiments
 

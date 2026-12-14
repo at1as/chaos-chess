@@ -1,10 +1,33 @@
 # Experiment Log
 
+## How many games finish at Normal?
+
+**December 14, 2026.** Six out of 24. All six ended in checkmate. I stopped the other 18 when the same position came up for the third time. Nobody ran out of moves.
+
+In [this game](https://www.jasonwillems.com/chaos-chess/?replay=22.d2d4.g8f6.g1f3.g7g6.b2b4.d7d5.c1f6.e7e5.c2c4.d5c4.d1a4.b7b5.a4h4.d8h4.b1c3.c8f3.e2e4.b8c6.g2g4.e8c8.f2f4.e5d4.f1d3.h7h5.e1c1.h5g4.h2h4.a7a5.h4a5.h8h1.a2a4.g6g4.a4b5.c8b8.d3c4.d8d1.e4e5.g4g2.c3a2.g2g1q.a2g1.c6d4.f4f6.f8h6.c1b1.h6f4.e5e7.f7e6.f6f8q.b8a7.f8a5.a7h6.a5h4.h6a7.h4a4.a7h7.a4h5.h7a7.h5a4.a7h7.a4h5.h7a7.h5a4) Black’s king goes from a7 to h7, White’s queen follows it across the edge of the board, and then they both go back. They do it again. In 17 of the 18 repetitions it took just four half-moves to get back to the same position. Even the sparsest of those boards still had six pieces on it.
+
+I went back through the last cycle of each repetition. In all 18 games both players had at least one turn where they could have played something else. Whether they had anything *better* is another question.
+
+I picked four openings under familiar rules. None of the four boards turned up in the 95,808 positions I used for [the network experiment](variant-results.md). For each opening I played Variant Search against three versions of ML Hybrid, once in each colour. I trained one network with the rules and another without. For the third version I took the first network and hid the rules from it during play. The engine always knew which moves were legal.
+
+| Rules | Training seed | Checkmates | Repetitions |
+| --- | ---: | ---: | ---: |
+| Kamikaze | 53 | 4 | 2 |
+| Kamikaze, Wrap around, Two-way pawns | 54 | 0 | 6 |
+| Kamikaze, Wrap around, Jump pawns | 55 | 0 | 6 |
+| Kamikaze, Two-way pawns, Jump pawns | 53 | 2 | 4 |
+
+I gave each side 600 ms per move and 60 moves apiece. Four of the six mates came after the [old cutoff](#a-correction-to-the-may-results) of 30 moves each. Raising it again wouldn’t have helped with any of the 18 repetitions.
+
+The hybrids won four and lost two. Only **one of the 12 pairs** finished in both colours. Black won both games, [once with the network](https://www.jasonwillems.com/chaos-chess/?replay=2.c2c4.e7e5.b1c3.g8f6.d2d4.f8b4.e2e4.b4c3.d4e5.d8e7.b2b4.e7e5.d1d4.e5d4.c1e3.d7d5.e1c1.b8c6.c4d5.c8d7.f1c4.e8c8.g1f3.d7e6.d1d8.e6c4.h2h4.h8d8.h1d1.d8d1.a2a4.b7b5.g2g4.b5a4.b4b5.c6b4.f3e5.b4d3.e5d3.c7c5.g4g5.f6e8.f2f4.h7h5.f4f5.a7a5.b5b6.c8b7.e4e5.a5a4.c1d1.a4a3.e3d4.c5d4.d1e2.a3a2.e5e6.a2a1q.e6e7.a1e1.e2f3.e1f2.f3e4.e8d6.e4d3.f2d2) and [once without it](https://www.jasonwillems.com/chaos-chess/?replay=2.c2c4.e7e5.b1c3.g8f6.e2e4.f8c5.d2d4.e5d4.a2a4.d7d5.g2g4.g7g5.b2b4.e8g8.b4c5.b7b5.c4b5.d8d6.f2f4.a7a5.f4g5.h7h5.h2h4.d6g3.e1d2.g3e3.d2c2.e3f2.c1d2.b8c6.e4d5.c6d4.c2c1.c8e6.f1c4.d4b3.c4b3.f2d4.c3d5.d4b2). That’s about as far as I’d take the score. I haven’t played any matches on the eight unseen variants.
+
+[All 24 games, including 22 distinct replays](../experiments/results/friendly-fire-kamikaze-v1/normal-pilot.json) · [Run the pilot](training.md#the-24-game-pilot)
+
 ## December 14, 2026 · Does it help to tell the network the rules?
 
 I [trained three pairs of networks](variant-results.md). On the eight unseen combinations, the networks given the rules had a combined RMSE of 0.1592 against a two-ply search. Hiding the rules at test time raised it to 0.1689. Training without them brought it down to 0.1550. The handwritten evaluation scored 0.1167.
 
-The browser still uses the original model. I haven’t played any matches with the new weights.
+The browser still uses the original model. I used the six new networks for [a small set of matches](#how-many-games-finish-at-normal).
 
 ## December 14, 2026 · Friendly fire and Kamikaze
 
