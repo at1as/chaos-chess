@@ -8,11 +8,11 @@ The current engine already knows the bishop disappears. The question is whether 
 
 ## First, change the split
 
-The [current exporter](../scripts/export-dataset.js) shuffles positions. Half the validation set for the [browser model](ml-status.md) turned up in training.
+The [original exporter](../scripts/export-dataset.js) shuffles positions. Half the validation set for the [browser model](ml-status.md) turned up in training.
 
-For the next run I’d pick the test combinations before generating games. For instance, I could leave out every combination that includes **both** Friendly fire and Kamikaze. That gives me eight unseen variants and 23 others to work with. Both rules still appear individually in training.
+The [new generator](variant-dataset.md) picks the test combinations before playing any games. The first configuration leaves out every combination that includes **both** Friendly fire and Kamikaze. That gives me eight unseen variants and 23 others to work with. Both rules still appear individually in training.
 
-I’d keep whole games together and check for identical encoded positions across splits. Two games can have different IDs and still have exactly the same opening. I’d also report how often the board alone had turned up in training with different rule flags.
+It keeps whole games together and filters repeated boards across splits. Even in the 154-game smoke test, two validation positions had already turned up in training under different rules.
 
 ## Then, ask two separate questions
 

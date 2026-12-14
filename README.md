@@ -42,7 +42,7 @@ node scripts/compare-openings.js     # All 31 variants
 
 I don’t know yet. In two earlier tests against my original search engine, the hybrid won five variant games and lost two. I stopped the other 69 after 30 moves apiece. I’d originally counted those as draws. I also found that 141 of the 281 validation positions had identical inputs in training. [Here’s what I got wrong.](docs/experiment-log.md#a-correction-to-the-may-results)
 
-Next I’d like to see [whether it can play Friendly fire and Kamikaze together](docs/ml-roadmap.md) if it’s only seen them separately.
+I’m setting up [an experiment](docs/variant-dataset.md) to see whether it can play Friendly fire and Kamikaze together if it’s only seen them separately. I have to leave eight variants out of training to do this. Otherwise I could accidentally teach it both rules by letting the pawns move backwards as well.
 
 ## What’s in the engine?
 
@@ -83,6 +83,7 @@ With Python 3 installed, run `make serve` and open [localhost:8000](http://local
 
 - `make test` runs the Node.js tests, including a check that each of the 365 puzzles has exactly one solution.
 - `make check` checks the JavaScript and Python files.
+- `make dataset-smoke` plays 154 short games and checks for [overlap between training and test positions](docs/variant-dataset.md#can-the-same-position-turn-up-twice).
 - `make benchmark-sweep` plays two short games with the engines switching sides. It takes a few seconds.
 - `python3 scripts/browser-smoke.py` tests the running site in Chrome. Install the Python bindings with `python3 -m pip install playwright==1.58.0` in a virtual environment.
 
