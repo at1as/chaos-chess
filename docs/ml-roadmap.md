@@ -1,181 +1,30 @@
-# ML Roadmap
+# Can the network play a variant it’s never seen?
 
-## Goal
+Suppose I teach it to play Friendly fire and Kamikaze separately. Will it work out what happens when I switch both on?
 
-The target is not just "make the bot stronger."
+In Friendly fire I can take my own pawn to get it out of the way. Add Kamikaze and I also lose the piece I took it with. [Here goes a bishop.](https://www.jasonwillems.com/chaos-chess/?play=3.f1e2)
 
-The target is to show a full applied-ML stack:
+The current engine already knows the bishop disappears. The question is whether the network can tell how bad an idea that was.
 
-- custom game environment
-- search-based teacher
-- reproducible data generation
-- supervised learning
-- model evaluation
-- runtime inference in the playable browser app
+## First, change the split
 
-## Current Stage
+The [current exporter](../scripts/export-dataset.js) shuffles positions. Half the validation set for the [browser model](ml-status.md) turned up in training.
 
-The repo is currently between these two stages:
+For the next run I’d pick the test combinations before generating games. For instance, I could leave out every combination that includes **both** Friendly fire and Kamikaze. That gives me eight unseen variants and 23 others to work with. Both rules still appear individually in training.
 
-1. `Baseline learned evaluators exist and benchmark cleanly offline`
-2. `Learned guidance becomes clearly useful in actual play`
+I’d keep whole games together and check for identical encoded positions across splits. Two games can have different IDs and still have exactly the same opening. I’d also report how often the board alone had turned up in training with different rule flags.
 
-That is the right place to be. The next challenge is no longer "can we train a model?" It is "can the model improve the engine instead of just fitting labels?"
+## Then, ask two separate questions
 
-## Recommended Next Step
+1. **Can it score unfamiliar positions?** Compare the network and the handwritten evaluation against a deeper search on the same positions. Report errors by variant, with separate results for new games under familiar rules and games under the eight unseen combinations.
+2. **Does it play better?** Give ML Hybrid and Variant Search the same time per move. Start from the same positions, swap colours and run one game at a time. Repeat with the network’s five rule inputs set to zero. The rest of the engine always gets the actual rules.
 
-Use the current training path to build stronger teacher datasets and integrate the best model in a way that actually improves search.
+I’d decide on the model, blend weight and time limit using the familiar variants. Otherwise I’ll end up tuning the engine on the eight cases I set aside to test it.
 
-Why this is next:
+## What I’d publish
 
-- legality already exists
-- search already exists
-- the encoder already exists
-- self-play already exists
-- dataset export now exists
-- baseline training and evaluation now exist
-- value- and policy-guided search experiments now exist
-- candidate-score regression experiments now exist
+I’d like to be able to click through from a row of results to a game where the network made a difference. Ideally one it won and one it lost.
 
-This should still be one shared model for all rule combinations, not one model per variant.
+Alongside the replays I’d include the split, seeds, model weights, search settings, completed depths and results by variant. I’d count unfinished games separately and report the uncertainty on the paired results. [Last time](experiment-log.md#a-correction-to-the-may-results) I managed to finish seven variant games out of 76.
 
-## Phase 1: Supervised Value And Policy Modeling
-
-### Training Objective
-
-Train small models that predict:
-
-- position strength from the `842`-feature board encoding
-- teacher move choice from the `1062`-feature candidate-move encoding
-
-Recommended targets:
-
-- normalized `searchScore`
-- final game `outcome`
-- teacher move among legal candidates
-
-That can be done either as:
-
-- a single scalar regression target
-- or a multi-head model with score prediction plus outcome prediction
-
-### Candidate Baselines
-
-Train at least two baseline models:
-
-1. `Gradient-boosted trees`
-   Good for a quick non-neural baseline and useful for showing practical ML judgment.
-2. `Small MLP`
-   The cleanest first neural model for this feature format.
-
-Suggested first neural shape:
-
-```text
-842 -> 256 -> 128 -> 1
-```
-
-For policy supervision, favor grouped listwise objectives over flat candidate classification. That lines the training loss up with the actual move-ordering problem.
-
-### What Already Exists
-
-The repo now already includes:
-
-- `scripts/export-dataset.js`
-- `scripts/train-value-model.py`
-- `scripts/eval-value-model.py`
-- `ml/datasets/`
-- `ml/models/`
-- `ml/reports/`
-
-## Phase 2: Offline Evaluation
-
-The first trained model should be evaluated before it is ever wired into gameplay.
-
-Track at least:
-
-- validation loss
-- correlation with search scores
-- outcome prediction quality
-- results split by ruleset
-- performance on classic vs variant-heavy positions
-
-This stage matters because a weak learned evaluator can easily make the search engine worse.
-
-## Phase 3: Hybrid Search Plus ML
-
-Once the model is decent offline, integrate it into the variant engine.
-
-First integration options:
-
-- replace the handcrafted leaf evaluation
-- blend handcrafted score with model score
-- use the model only for move ordering
-- limit learned move ordering to the top of the tree when deeper-node generalization is noisy
-
-Recommended order:
-
-1. start with move ordering or blended evaluation
-2. benchmark against handcrafted evaluation
-3. only then consider full leaf replacement
-
-## Phase 4: Product Integration
-
-After offline and benchmark validation:
-
-- add a model-backed variant engine behind the existing runtime contract
-- keep the current search engine as the fallback baseline
-- expose the hybrid engine in the browser UI
-- document model strengths and limitations in the engine info modal
-
-That keeps the repo playable while also showing end-to-end ML deployment.
-
-## Phase 5: Stronger Experiments
-
-Once the first learned value model is materially useful in gameplay, the next experiments become much more interesting.
-
-Possible follow-ups:
-
-- self-play loops that refresh the dataset from stronger engines
-- policy plus value heads
-- pairwise or regret-style ranking targets for move ordering
-- direct candidate-score targets derived from exact runtime shortlists
-- confidence-aware gating for pairwise scorers based on learned margin estimates
-- iterative hard-position mining that refreshes the disagreement slice from the latest engine rather than a fixed corpus
-- depth-aware policy integration
-- search-state-matched policy data instead of only played-game root positions
-- lightweight MCTS experiments
-- search distillation into smaller fast models
-- rule-specific ablation studies
-- feature ablations for rule flags, en passant, or castling data
-
-## What To Show Off
-
-If the project is meant to signal ML breadth, the artifacts matter as much as the model.
-
-We should produce:
-
-- reproducible dataset generation commands
-- experiment configs
-- benchmark summaries
-- validation reports
-- model checkpoints
-- notes on failures and tradeoffs
-
-That makes the repo read like a real AI/ML engineering project instead of a vague "AI-enabled" demo.
-
-## Immediate Build Order
-
-The next concrete implementation order should be:
-
-1. generate larger teacher datasets from deeper search
-2. compare teacher-data quality, target designs, and model sizes
-3. improve hybrid integration through ordering and blended evaluation
-4. benchmark on larger color-balanced match sets, not just tiny smoke comparisons
-5. keep those match sets sequential when search is wall-clock bounded; parallel sweeps are not valid evidence
-6. tune depth-aware policy integration and other distribution-shift defenses
-7. generate policy data from the exact states search struggles with, not just from played trajectories
-8. iterate on hard-position mining thresholds and refresh the mined slice from newer engines
-9. explore regret-based or margin-calibrated ranking targets on top of the current pairwise path
-10. expose new model-backed engines in the browser UI only after they are credibly useful
-
-That is the shortest path from today's codebase to a genuine hybrid ML engine.
+[What runs today](ai-architecture.md) · [Training and benchmarks](training.md)

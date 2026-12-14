@@ -179,6 +179,21 @@ def check(page, base):
     expect(find("#move-log li")).to_have_count(0)
     click("flip")
     assert square("a1").bounding_box()["y"] < square("a8").bounding_box()["y"]
+
+    # Play Black's reply from the README demo with the model offline.
+    visit("?play=5.b1a3.g8f6.a3h5")
+    expect(find("#match")).to_have_text("ML Hybrid · You play Black")
+    expect(square("h5")).to_have_attribute("data-piece", "wn")
+    weights = "**/assets/models/variant-ml-hybrid-v1.json"
+    page.context.route(weights, lambda route: route.abort())
+    try:
+        move("f6h5")
+        expect(find("#move-log li")).to_have_count(5)
+        expect(find("#match")).to_have_text("Variant Search · You play Black")
+        expect(find("#detail")).to_contain_text("Model unavailable")
+    finally:
+        page.context.unroute(weights)
+
     visit("?play=0")
     move("e2e4")
     expect(find("#move-log li")).to_have_count(2)

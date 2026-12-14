@@ -8,8 +8,8 @@ help:
 	@printf '%s\n' \
 		'Available targets:' \
 		'  make serve          Start a local web server on port $(PORT)' \
-		'  make test           Run the automated rule tests' \
-		'  make check          Syntax-check the browser scripts' \
+		'  make test           Test the rules, puzzles and AI' \
+		'  make check          Check JavaScript and Python syntax' \
 		'  make selfplay       Generate a small self-play dataset' \
 		'  make export-dataset Build train/validation value datasets' \
 		'  make export-policy-dataset Build train/validation policy datasets' \
@@ -36,32 +36,8 @@ test:
 	npm test
 
 check:
-	node --check src/engine.js
-	node --check src/classic-ai.js
-	node --check src/computer-engines.js
-	node --check src/move-encoder.js
-	node --check src/position-encoder.js
-	node --check src/app.js
-	node --check src/board.js
-	node --check src/challenges.js
-	node --check src/opponent.js
-	node --check src/variant-worker.js
-	node --check scripts/generate-puzzles.js
-	node --check scripts/compare-openings.js
-	node --check scripts/ai-common.js
-	node --check scripts/candidate-score-data.js
-	node --check scripts/hard-position-data.js
-	node --check scripts/ml-data.js
-	node --check scripts/pairwise-policy-data.js
-	node --check scripts/selfplay.js
-	node --check scripts/benchmark.js
-	node --check scripts/benchmark-sweep.js
-	node --check scripts/export-dataset.js
-	node --check scripts/export-candidate-score-dataset.js
-	node --check scripts/export-pairwise-policy-dataset.js
-	node --check scripts/export-policy-dataset.js
-	node --check scripts/export-policy-distill-dataset.js
-	PYTHONPYCACHEPREFIX=/tmp/chess-plus-pycache python3 -m py_compile scripts/browser-smoke.py scripts/value_model.py scripts/train-value-model.py scripts/eval-value-model.py scripts/train-value-model-torch.py scripts/train-policy-model-torch.py scripts/train-policy-distill-torch.py scripts/train-policy-pairwise-torch.py
+	@for file in src/*.js scripts/*.js tests/*.js; do node --check "$$file" || exit 1; done
+	PYTHONPYCACHEPREFIX="$${TMPDIR:-/tmp}/chaos-chess-pycache" python3 -m py_compile scripts/*.py
 
 selfplay:
 	node scripts/selfplay.js

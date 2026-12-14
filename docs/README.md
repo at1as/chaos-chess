@@ -1,9 +1,12 @@
 # Chaos Chess
 
-- [Rules and edge cases](rules.md)
-- [How the AI works](how-the-ai-works.md)
-- [Training and benchmarking](training.md)
-- [Experiment log](experiment-log.md)
-- [AI architecture](ai-architecture.md)
-- [ML status](ml-status.md)
-- [ML roadmap](ml-roadmap.md)
+[Play](https://www.jasonwillems.com/chaos-chess/) · [Rules and edge cases](rules.md)
+
+## Teaching the computer to play
+
+- [How I trained one network for 31 variants](how-the-ai-works.md)
+- [Which variants did it actually see?](ml-status.md)
+- [How the engine scores a king taking his own queen](ai-architecture.md)
+- [Generate games, train a model and run benchmarks](training.md)
+- [Experiment log and corrections](experiment-log.md)
+- [Can it play a variant it’s never seen?](ml-roadmap.md)
