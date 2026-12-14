@@ -102,12 +102,15 @@ test("an interrupted build resumes, verifies all splits, and refuses stale or ed
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "chess-holdout-"));
   t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
   const plan = experiment(config, true);
+  const differentEngine = {...plan, generatorSha256: "0".repeat(64)};
   await assert.rejects(run("build", plan, dir, () => { throw new Error("interrupt"); }), /interrupt/);
   assert.equal(fs.existsSync(path.join(dir, "manifest.json")), false);
   assert.equal(fs.readdirSync(path.join(dir, "games")).length, 10);
+  await assert.rejects(run("build", differentEngine, dir), /matching plan/);
   await assert.rejects(run("build", experiment({...config, seed: "different"}, true), dir), /matching plan/);
   const manifest = await run("build", plan, dir);
   assert.deepEqual(await run("verify", plan, dir), manifest);
+  await assert.rejects(run("verify", differentEngine, dir), /matching plan/);
   const boards = new Map();
   const ids = new Map();
   for (const [split, {masks}] of Object.entries(plan.splits)) {

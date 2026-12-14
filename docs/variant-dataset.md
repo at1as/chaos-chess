@@ -100,7 +100,9 @@ The last two checks use just the first 768 inputs, after rotating Black’s posi
 
 ## Check a run
 
-The [build script](../scripts/variant-dataset.js) writes `plan.json` before the first game. It records the config, Node version and a hash of the generator and engine code. If any of those change, choose a fresh directory with `--out` on both build and verify. The compressed games under `games/` let an interrupted run resume.
+The [build script](../scripts/variant-dataset.js) writes `plan.json` before the first game. It records the config, Node version and a hash of the generator and engine code. If any of those change, generate new games in a fresh directory with `--out` on both build and verify. The compressed games under `games/` let an interrupted run resume.
+
+The published archive predates the change to how the search handles repetitions. You can still verify it with the original config and Node version. The script checks the plan and manifest against the published checksums before accepting the older engine hash. It can’t resume an interrupted build across engine versions.
 
 `games.jsonl` lists the players, game IDs, seeds, rules, results and moves. Take a row’s `source.gameId`, look it up there and append the `replay` value to `?replay=` in the game URL. The position at `source.ply` is the one the teacher evaluated before that move.
 
