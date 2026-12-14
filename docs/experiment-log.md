@@ -1,5 +1,36 @@
 # Experiment Log
 
+## Was it the opening or Wrap around?
+
+**December 14, 2026.** Four of the seven games that [ran out of moves](#what-happened-to-the-13-unfinished-games) started **1. d4 Nf6 2. Nf3 g6**. I’d given each opening its own set of rules, which made it rather difficult to blame the opening.
+
+I found a bug in the two games from that opening that *did* finish. In both, Black could have played Qf6#. It played Qf5+ instead. Both moves scored 1,000,018. A million for mate, another 18 for giving check. The search broke the tie alphabetically.
+
+Black passed up mate eight times in a row in each game. I now subtract one point for each half-move it takes to get there and leave the bonuses out of the result. Qf6# scores 999,999 and Qf5+ scores 999,997. I [replayed all 16 decisions](../tests/repetition-search.test.js) at a depth of three half-moves. Black took mate every time. In the four unfinished games neither side had missed a mate in one.
+
+I played each opening with and without Wrap around, keeping Kamikaze and Jump pawns on. I rotated the order and swapped colours. This time I used the same network throughout, trained with the rules and seed 55. It supplied 10% of ML Hybrid’s evaluation. Both players had 600 ms per move and 120 moves each.
+
+Wins and losses are from ML Hybrid’s side. The number is the move the game ended on.
+
+| Opening | Wrap on, White | Wrap on, Black | Wrap off, White | Wrap off, Black |
+| --- | --- | --- | --- | --- |
+| 1. c4 e5 2. Nc3 Nf6 | Loss 106 | Loss 27 | Limit 120 | Win 26 |
+| 1. Nf3 d5 2. g3 Nc6 | Limit 120 | Limit 120 | Loss 28 | Loss 27 |
+| 1. d4 Nf6 2. Nf3 g6 | Loss 77 | Loss 49 | Repetition 54 | Loss 13 |
+| 1. e4 c5 2. Nf3 d6 | Win 49 | Repetition 104 | Loss 83 | Win 33 |
+
+Both d4 games with Wrap around ended in mate. With the hybrid playing White, the first 153 half-moves were identical to the earlier game. Black played **77…Qf6#** and saved itself eight moves.
+
+I’d have liked to take credit for the other game as well. The first difference was Black’s 38th move. The old search finished three half-moves deep and played Ka7, crossing the edge. The new one only finished two and played Nf5. I turned off the clock and tried both depths with both versions of the code. Both played Nf5 at depth two and Ka7 at depth three.
+
+This time the two games that ran the full 120 moves with Wrap around started with Nf3. In one, switching off Wrap around on the recorded boards would have turned nine checks into mates. In the other, it wouldn’t have changed a single check into mate. Neither engine missed a mate in one in any of the 16 games.
+
+Five of eight games finished with Wrap around and six of eight without it. Only two openings finished in both colours under each set of rules, and they were different openings. I’m keeping d4.
+
+The hybrid won three and lost eight. Variant Search finished a four-ply search on 330 of its 1,003 turns. ML Hybrid managed it on 139 of 1,000. They’re looking at different positions, so I can’t say how much time the network cost just from those counts. I’d like to try the same games at a fixed depth too.
+
+[All 16 games and the checks on each replay](../experiments/results/friendly-fire-kamikaze-v1/normal-wrap.json) · [Run the comparison](training.md#try-the-same-openings-with-and-without-wrap-around)
+
 ## What happened to the 13 unfinished games?
 
 **December 14, 2026.** At 60 moves apiece, the hybrids were ahead five games to four. I let them play up to 120 moves apiece. Variant Search won all five of the extra games that ended in mate.

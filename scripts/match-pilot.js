@@ -15,6 +15,7 @@ const root = path.resolve(__dirname, "..");
 const modelDir = path.join(root, "ml/experiments/friendly-fire-kamikaze-models");
 const pilotDir = path.join(root, "ml/experiments/normal-pilot-v2");
 const extendedDir = path.join(root, "ml/experiments/normal-pilot-v3");
+const wrapDir = path.join(root, "ml/experiments/normal-wrap");
 const previousReport = path.join(root, "experiments/results/friendly-fire-kamikaze-v1/normal-pilot-repetition.json");
 const modes = ["rules", "blind", "masked"];
 const settings = {moveTime: 600, maxPlies: 120, modelBlendWeight: 0.10};
@@ -41,6 +42,24 @@ function schedule() {
     }
   }
   return jobs;
+}
+
+function wrapInputs() {
+  // Both masks have Kamikaze and Jump pawns. Rotate the four games so each
+  // combination of rule and colour runs first once, and last once.
+  const order = [[22, "w"], [18, "w"], [18, "b"], [22, "b"]];
+  const jobs = [];
+  const seed = 55;
+  const mode = "rules";
+  for (const [i, [, , moves]] of openings.entries()) {
+    const opening = moves.split(" ");
+    for (let j = 0; j < order.length; j++) {
+      const [mask, side] = order[(i + j) % order.length];
+      jobs.push({gameId: [opening[0], mask, seed, mode, side].join("-"), mask, seed, opening, mode, side});
+    }
+  }
+  return {jobs, openings: jobs.map(job => job.opening),
+    settings: {...settings, maxPlies: 240, bareKingsDraw: true, comparison: "wrap"}};
 }
 
 function candidateOptions(pair, mode) {
@@ -90,8 +109,13 @@ function inputs(extend) {
   };
 }
 
+function inputsForPlan(plan) {
+  return plan.settings.comparison === "wrap" ? wrapInputs() : inputs(Boolean(plan.parentSha256));
+}
+
 function checkPlan(plan, input) {
   if (!isDeepStrictEqual(plan.jobs, input.jobs) || !isDeepStrictEqual(plan.settings, input.settings) ||
+      (input.settings.comparison === "wrap" && plan.repetitionAware !== true) ||
       plan.parentSha256 !== input.parentSha256 || (input.parent && (!plan.repetitionAware ||
         plan.node !== input.parent.node || !isDeepStrictEqual(plan.models, input.parent.models)))) {
     throw new Error("Unexpected pilot schedule, parent or models");
@@ -155,10 +179,12 @@ function tally(records, limits = settings) {
 }
 
 function summarize(records, limits = settings) {
+  const wrap = limits.comparison === "wrap";
+  const masks = wrap ? [22, 18] : openings.map(([mask]) => mask);
   return {
     totals: tally(records, limits),
-    byMode: Object.fromEntries(modes.map(m => [m, tally(records.filter(r => r.job.mode === m), limits)])),
-    byMask: Object.fromEntries(openings.map(([mask]) => [mask, tally(records.filter(r => r.job.mask === mask), limits)]))
+    byMode: Object.fromEntries((wrap ? ["rules"] : modes).map(m => [m, tally(records.filter(r => r.job.mode === m), limits)])),
+    byMask: Object.fromEntries(masks.map(mask => [mask, tally(records.filter(r => r.job.mask === mask), limits)]))
   };
 }
 
@@ -172,7 +198,9 @@ function run(command, dir) {
   const building = command !== "verify";
   const planFile = path.join(dir, "plan.json");
   const reportFile = path.join(dir, "results.json");
-  const input = inputs(building ? command === "extend" : Boolean(read(planFile).parentSha256));
+  const input = building
+    ? (command === "wrap" ? wrapInputs() : inputs(command === "extend"))
+    : inputsForPlan(read(planFile));
   const {jobs, settings: limits, parentSha256} = input;
   let pairs;
   if (building) {
@@ -222,17 +250,17 @@ function run(command, dir) {
   const report = summarize(records, limits);
   if (building) write(reportFile, report);
   if (!isDeepStrictEqual(report, read(reportFile))) throw new Error("Results disagree with the saved games");
-  console.table({all: report.totals, ...report.byMode});
+  console.table({all: report.totals, ...(limits.comparison === "wrap" ? report.byMask : report.byMode)});
   console.log("Verified", records.length, "games in", dir);
 }
 
 if (require.main === module) {
   const [command = "plan", out, ...extra] = process.argv.slice(2);
-  if (extra.length || !["plan", "run", "extend", "verify"].includes(command)) {
-    throw new Error("Use plan, run, extend or verify with an optional output directory.");
+  if (extra.length || !["plan", "run", "extend", "wrap", "verify"].includes(command)) {
+    throw new Error("Use plan, run, extend, wrap or verify with an optional output directory.");
   }
   if (command === "plan") console.log(JSON.stringify({settings, repetitionAware, jobs: schedule()}, null, 2));
-  else run(command, out || (command === "extend" ? extendedDir : pilotDir));
+  else run(command, out || ({extend: extendedDir, wrap: wrapDir}[command] || pilotDir));
 }
 
-module.exports = {settings, schedule, candidateOptions, verifyGame, summarize, inputs, checkPlan, tally};
+module.exports = {settings, schedule, candidateOptions, verifyGame, summarize, inputs, wrapInputs, inputsForPlan, checkPlan, tally};

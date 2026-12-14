@@ -103,6 +103,22 @@ Replaying the moves restores the position counts for both players. Nine checkmat
 
 The report covers all 24 games. `extension.previouslyCapped` counts just the 13 that hit the original limit. The search depths in `extension.depths` cover only the new moves. Run the same command to resume an interrupted extension. The runner checks the original report, source, models and settings before using its checkpoints.
 
+## Try the same openings with and without Wrap around
+
+The earlier games used a different set of rules for each opening. Here I keep Kamikaze and Jump pawns on throughout. Each opening gets four games, with ML Hybrid playing each colour once with Wrap around (22) and once without it (18). All 16 games start fresh, with the rules-aware model trained with seed 55 supplying 10% of the hybrid’s evaluation.
+
+Use the same [trained models](variant-results.md#repeat-the-experiment) as above. Both players get 600 ms per move and up to 120 moves apiece, including the opening. Run one game at a time. The first command resumes from the last completed game if interrupted.
+
+```sh
+node --max-old-space-size=464 --max-semi-space-size=16 scripts/match-pilot.js wrap
+node scripts/match-pilot.js verify ml/experiments/normal-wrap
+node scripts/report-match-pilot.js ml/experiments/normal-wrap > ml/experiments/normal-wrap/report.json
+```
+
+The report counts colour pairs separately for each set of rules. For each game, `audit` lists any mates in one that either player missed and the turns when switching off Wrap around on that board would have turned check into mate. Half-move 1 is White’s first move. The audit skips the four prescribed half-moves.
+
+The [older games](experiment-log.md#what-happened-to-the-13-unfinished-games) predate the change to how the search scores mate. You can still verify their saved moves. Playing the openings again uses the current search.
+
 ## Other experiments
 
 These use the teacher-labelled `ml/datasets/selfplay.jsonl` from the two batches above.

@@ -5,7 +5,10 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const {inputs, checkPlan, verifyGame, summarize, tally} = require("./match-pilot.js");
+const {analyzeState, applyMove, isInCheck, moveToUci} = require("../src/engine.js");
+const {expandMoveCandidates} = require("../src/computer-engines.js");
+const {decodeGame, playMove} = require("../src/challenges.js");
+const {inputsForPlan, checkPlan, verifyGame, summarize, tally} = require("./match-pilot.js");
 
 function countPairs(records) {
   const pairs = new Map();
@@ -24,10 +27,37 @@ function countPairs(records) {
   return counts;
 }
 
+// Check legal moves on the boards that actually occurred. These are individual
+// escapes, not a prediction of how the whole game would go without wrapping.
+function auditGame({gameId, replay, opening}) {
+  const moves = replay.split(".");
+  const game = decodeGame(moves.slice(0, opening.length + 1).join("."));
+  const escapePlies = [];
+  const missedMates = [];
+  let wraps = 0;
+  for (let ply = opening.length + 1; ply < moves.length; ply++) {
+    const {state, analysis} = game;
+    if (state.rules.wrapAround && analysis.inCheck &&
+        analyzeState({...state, rules: {...state.rules, wrapAround: false}}).status === "checkmate") {
+      escapePlies.push(ply);
+    }
+    if (playMove(game, moves[ply]).move.crossesWrap) wraps++;
+    if (game.analysis.status === "checkmate") continue;
+    for (const {move, promotion} of expandMoveCandidates(state)) {
+      const next = applyMove(state, move, promotion);
+      if (isInCheck(next, next.turn) && analyzeState(next).status === "checkmate") {
+        missedMates.push({ply, played: moves[ply], mate: moveToUci(move, promotion)});
+        break;
+      }
+    }
+  }
+  return {gameId, wraps, escapePlies, missedMates};
+}
+
 function report(dir) {
   const read = name => JSON.parse(fs.readFileSync(path.join(dir, name + ".json"), "utf8"));
   const plan = read("plan");
-  const input = inputs(Boolean(plan.parentSha256));
+  const input = inputsForPlan(plan);
   checkPlan(plan, input);
   const {settings, parent} = input;
   const records = plan.jobs.map((job, i) => {
@@ -47,6 +77,10 @@ function report(dir) {
     return {...job, status, winner, plies, replay};
   });
   const distinctReplays = new Set(games.map(game => game.replay)).size;
+  const comparison = settings.comparison === "wrap" && {
+    pairsByMask: Object.fromEntries([18, 22].map(mask => [mask, countPairs(records.filter(r => r.job.mask === mask))])),
+    audit: games.map(auditGame)
+  };
   const extension = parent && {
     parentSha256: input.parentSha256,
     previouslyCapped: tally(records.filter((r, i) => parent.games[i].status === "moveLimit"), settings),
@@ -55,7 +89,8 @@ function report(dir) {
     depths
   };
   return {settings, repetitionAware: plan.repetitionAware, node: plan.node, source: plan.source, models: plan.models,
-    ...results, pairsFinished: countPairs(records), distinctReplays, ...(extension ? {extension} : {depths}), games};
+    ...results, pairsFinished: countPairs(records), distinctReplays, ...(extension ? {extension} : {depths}),
+    ...comparison, games};
 }
 
 if (require.main === module) {
@@ -63,4 +98,4 @@ if (require.main === module) {
   console.log(JSON.stringify(report(dir), null, 2));
 }
 
-module.exports = {countPairs};
+module.exports = {countPairs, auditGame};
