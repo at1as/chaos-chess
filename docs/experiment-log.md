@@ -8,6 +8,21 @@ Another wrinkle showed up in the training data. Of the 281 validation positions 
 
 I’ve kept the original numbers here so it’s possible to follow the experiments. In the older tables, “D” includes games that ran out of moves. New sweeps report unfinished games separately.
 
+## Do the five rule inputs change the opening move?
+
+I ran [the opening comparison](../scripts/compare-openings.js) with the rounded weights that ship with the game. Every run starts from the initial position and searches two plies without a clock. The first run uses the handwritten evaluation. The next two give 10% of the leaf score to the network. In the third run I set the five rule inputs to zero at inference time. The move generator, terminal checks and handwritten evaluation always see the actual rules.
+
+| Comparison | Different first move | Same first move |
+| --- | ---: | ---: |
+| Search alone vs. hybrid | 16 | 15 |
+| Hybrid vs. hybrid with the five inputs zeroed | 2 | 29 |
+
+The hybrid chose b3 in every variant with friendly fire and e4 in every variant without it. In four of the 16 disagreements, the handwritten evaluation had two moves tied at the top. The engine uses a deterministic tiebreaker in those cases.
+
+Both changes from zeroing the inputs were b3 to e4. They occurred with Friendly fire and Kamikaze on their own, and with Jump pawns added. Run `node scripts/compare-openings.js 3 19` to see just those two. The numbers are the sums of Friendly fire (1), Kamikaze (2), Wrap around (4), Two-way pawns (8) and Jump pawns (16). The three counts in the Ties column give the number of moves in first place for each evaluation.
+
+Zeroing the inputs tells the network it’s playing ordinary chess. It can still see positions that couldn’t arise in ordinary chess, and the engine can still use those rules to pick which positions to evaluate. This measures how often those five inputs change the first move in this particular search. I’d need games against a control to say anything about strength.
+
 ## Methodology Notes
 
 Important benchmarking rules for this repo:

@@ -47,6 +47,7 @@ check:
 	node --check src/opponent.js
 	node --check src/variant-worker.js
 	node --check scripts/generate-puzzles.js
+	node --check scripts/compare-openings.js
 	node --check scripts/ai-common.js
 	node --check scripts/candidate-score-data.js
 	node --check scripts/hard-position-data.js

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chaos Chess · Jason Willems</title>
   <meta name="theme-color" content="#f7f3ea">
-  <meta name="description" content="What if you could take your own pieces? Try today’s chess puzzle or play against my AI with any combination of five extra rules.">
+  <meta name="description" content="What if you could take your own pieces? Combine five changes to the rules of chess and play against my AI or a friend.">
   <meta property="og:title" content="Chaos Chess">
   <meta property="og:description" content="Can you checkmate someone by taking your own pawn?">
   <meta property="og:type" content="website">
@@ -21,13 +21,67 @@
   <header>
     <h1><svg class="piece brand" aria-hidden="true"><use href="./assets/pieces.svg#n"/></svg>Chaos <i>Chess</i></h1>
     <nav aria-label="Game mode">
+      <button id="play" aria-pressed="true">Play a game</button>
       <button id="daily">Daily puzzle</button>
-      <button id="play">Play a game</button>
     </nav>
     <button id="help" aria-label="How to play"><svg><use href="./assets/icons.svg#help"/></svg><span>How to play</span></button>
   </header>
-  <main>
-    <section id="intro" aria-labelledby="headline">
+  <main data-mode="setup">
+    <aside id="picker" aria-labelledby="variant-title">
+      <div class="row">
+        <h2 id="variant-title">Variants</h2>
+        <button id="random"><svg><use href="./assets/icons.svg#shuffle"/></svg>Shuffle</button>
+      </div>
+      <p id="variant-note">Five rules. 31 ways to combine them.</p>
+      <div id="variants"></div>
+      <div class="row" id="presets">
+        <button id="classic">Classic chess</button>
+        <button id="all-rules">All five</button>
+      </div>
+    </aside>
+    <form id="new-game" aria-labelledby="settings-title">
+      <h2 id="settings-title">New game</h2>
+      <button id="edit-match" type="button" aria-expanded="false" aria-controls="match-settings">
+        <span></span><strong>Edit</strong>
+      </button>
+      <div id="match-settings">
+        <div class="fields">
+          <label>Opponent
+            <select id="opponent">
+              <option value="computer">Computer</option>
+              <option value="human">Two players</option>
+            </select>
+          </label>
+          <label id="side-field">You play
+            <select id="side"><option value="w">White</option><option value="b">Black</option></select>
+          </label>
+        </div>
+        <div class="fields" id="engines">
+          <label>Engine
+            <select id="engine">
+              <option value="auto">Auto</option>
+              <option value="variant-ml-hybrid">ML Hybrid</option>
+              <option value="variant-search-prototype">Variant Search</option>
+              <option value="classic-stockfish">Stockfish</option>
+              <option value="prototype-heuristic">Heuristic</option>
+            </select>
+          </label>
+          <label>Thinking time
+            <select id="time">
+              <option value="250">Quick · 0.25s</option>
+              <option value="600" selected>Normal · 0.6s</option>
+              <option value="1200">Deep · 1.2s</option>
+            </select>
+          </label>
+        </div>
+        <p class="note" id="engine-note"></p>
+        <button type="button" id="ai-note" class="text-button">How I trained it</button>
+      </div>
+      <button id="apply" type="button" hidden>Apply to current game</button>
+      <button class="primary" id="new-game-button">Start game <svg><use href="./assets/icons.svg#go"/></svg></button>
+      <button id="cancel-setup" type="button" class="text-button" hidden>Back to game</button>
+    </form>
+    <section hidden id="intro" aria-labelledby="headline">
       <div class="row" id="calendar">
         <div class="date"><svg><use href="./assets/icons.svg#calendar"/></svg><span id="date"></span></div>
         <div class="arrows">
@@ -36,13 +90,20 @@
         </div>
       </div>
       <div id="match" class="date" hidden></div>
-      <h2 id="headline">Mate in one</h2>
+      <h2 id="headline"></h2>
       <div id="rules"></div>
     </section>
-    <div class="board-frame">
-      <div id="board" role="group" aria-label="Chess board"></div>
+    <div class="board-area">
+      <div class="board-frame">
+        <div id="board" role="group" aria-label="Chess board"></div>
+      </div>
+      <div id="opening">
+        <p id="opening-count" aria-live="polite"></p>
+        <button id="continue-example" type="button" hidden>Play from here <svg><use href="./assets/icons.svg#go"/></svg></button>
+        <button id="example" type="button"><svg><use href="./assets/icons.svg#play"/></svg><span></span></button>
+      </div>
     </div>
-    <section class="controls" aria-label="Game controls">
+    <section hidden class="controls" aria-label="Game controls">
       <div id="feedback" aria-live="polite" aria-atomic="true">
         <h3 id="status-text">White to move</h3>
         <p id="detail"></p>
@@ -77,53 +138,11 @@
     </section>
   </main>
   <footer>
-    <a href="https://www.jasonwillems.com/">Jason Willems</a>
-    <div><button id="about">About the AI</button><a href="https://github.com/at1as/chaos-chess">GitHub ↗</a></div>
+    <a href="https://www.jasonwillems.com/">About Jason Willems <span aria-hidden="true">↗</span></a>
+    <button id="about">About the AI</button>
+    <a href="https://github.com/at1as/chaos-chess">View code on GitHub <span aria-hidden="true">↗</span></a>
   </footer>
 
-  <dialog id="settings" aria-labelledby="settings-title">
-    <form id="new-game">
-      <div class="row"><h2 id="settings-title">New game</h2><button type="button" class="close" aria-label="Cancel"><svg><use href="./assets/icons.svg#close"/></svg></button></div>
-      <div class="row">
-        <h3>Rules</h3>
-        <button type="button" id="random"><svg><use href="./assets/icons.svg#shuffle"/></svg>Random</button>
-        <button type="button" id="classic">Classic</button>
-      </div>
-      <div id="variants"></div>
-      <div class="fields">
-        <label>Opponent
-          <select id="opponent">
-            <option value="computer">Computer</option>
-            <option value="human">Two players</option>
-          </select>
-        </label>
-        <label id="side-field">You play
-          <select id="side"><option value="w">White</option><option value="b">Black</option></select>
-        </label>
-      </div>
-      <div class="fields" id="engines">
-        <label>Engine
-          <select id="engine">
-            <option value="auto">Auto</option>
-            <option value="variant-ml-hybrid">ML Hybrid</option>
-            <option value="variant-search-prototype">Variant Search</option>
-            <option value="classic-stockfish">Stockfish</option>
-            <option value="prototype-heuristic">Heuristic</option>
-          </select>
-        </label>
-        <label>Thinking time
-          <select id="time">
-            <option value="250">Quick · 0.25s</option>
-            <option value="600" selected>Normal · 0.6s</option>
-            <option value="1200">Deep · 1.2s</option>
-          </select>
-        </label>
-      </div>
-      <p class="note" id="engine-note"></p>
-      <button id="apply" type="button" hidden>Keep playing this game</button>
-      <button class="primary" id="new-game-button">Start new game <svg><use href="./assets/icons.svg#go"/></svg></button>
-    </form>
-  </dialog>
   <dialog id="promotion-panel" aria-labelledby="promotion-title">
     <h2 id="promotion-title">Promote to…</h2>
     <div id="promotion-options"></div>
@@ -131,16 +150,16 @@
   </dialog>
   <dialog id="how" aria-labelledby="how-title">
     <div class="row"><h2 id="how-title">How to play</h2><button class="close" aria-label="Close"><svg><use href="./assets/icons.svg#close"/></svg></button></div>
-    <p>Each day there’s a position with one change to the rules of chess. White has exactly one move that puts Black in checkmate.</p>
+    <p>Combine any of the five rules, then make a move or press Start game. Switch them all off to play ordinary chess.</p>
     <p>Pick a piece, then a square. A ring means you can take the piece on it (occasionally one of your own).</p>
     <div id="rule-guide"></div>
-    <p>In a full game you can combine any of the five rules. Leave them all off if you’d prefer to play chess as originally intended.</p>
+    <p>In the daily puzzle, one rule has changed and White has exactly one move that puts Black in checkmate.</p>
     <button id="custom" class="primary">Set up a game</button>
   </dialog>
   <dialog id="info" aria-labelledby="info-title">
     <div class="row"><h2 id="info-title">About the AI</h2><button class="close" aria-label="Close"><svg><use href="./assets/icons.svg#close"/></svg></button></div>
-    <p>It turns out Stockfish has a fairly strong objection to opening a game by taking your own queen.</p>
-    <p>I wrote a chess engine that knows about the five rules here. I then had it play both sides of a bunch of games and trained a small neural network to estimate who’s ahead.</p>
+    <p>Stockfish has a fairly strong objection to opening a game by taking your own queen.</p>
+    <p>I wrote a search engine for the other 31 versions of chess. Then I had it play 40 games against a much weaker opponent and trained a small neural network on the resulting positions. Five of its inputs tell it which rules you picked.</p>
     <p><strong>Variant Search</strong> looks a few moves ahead and scores the positions using things like material and mobility. <strong>ML Hybrid</strong> gives the network 10% of the vote on that score. I’m still trying to figure out how much that helps.</p>
     <p><strong>Heuristic</strong> looks just one move ahead. <strong>Stockfish</strong> plays ordinary chess. They all run in your browser.</p>
     <a href="https://github.com/at1as/chaos-chess/blob/main/docs/experiment-log.md">My experiments ↗</a>

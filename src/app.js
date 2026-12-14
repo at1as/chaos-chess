@@ -19,6 +19,17 @@
   const rulesKey = "chaos-chess.variant-settings";
   let puzzles, puzzle, match, mode, pending, shared;
   const params = new URLSearchParams(location.search);
+  const main = document.querySelector("main");
+  const defaults = () => read(rulesKey) || {friendlyFire:true};
+  const summaries = {
+    friendlyFire: "Take your own pieces, except the king.",
+    kamikaze: "Both pieces disappear in a capture.",
+    wrapAround: "The left and right edges meet.",
+    doubleDirectionPawns: "Move and capture backwards, too.",
+    jumpPawns: "Move two squares if the path is clear."
+  };
+  let previewTimer, exampleRule;
+  let savedSetup;
 
   function read(key) {
     try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
@@ -29,9 +40,15 @@
   }
 
   function url(key, value) {
-    const result = new URL(location.pathname, location.origin);
+    const result = new URL(location.href);
+    result.search = result.hash = "";
     if (key) result.searchParams.set(key, value);
     return result.href;
+  }
+
+  function setLocation(key, value) {
+    const next = url(key, value);
+    if (next !== location.href && location.protocol !== "file:") history.replaceState(null, "", next);
   }
 
   function ruleText(key) {
@@ -64,18 +81,28 @@
   }
 
   function render() {
+    const setup = mode === "setup";
     const daily = mode === "daily";
     const replay = mode === "replay";
+    clearTimeout(previewTimer);
+    const changed = main.dataset.mode !== mode;
+    main.dataset.mode = mode;
+    $("picker").hidden = daily || replay;
+    $("new-game").hidden = $("opening").hidden = !setup;
+    $("intro").hidden = document.querySelector(".controls").hidden = setup;
     $("daily").setAttribute("aria-pressed", daily);
     $("play").setAttribute("aria-pressed", !daily);
-    $("play").textContent = daily && match ? (match.moves ? "Resume replay" : "Resume game") : "Play a game";
+    $("play").textContent = daily && savedSetup ? "Game setup" :
+      daily && match ? (match.moves ? "Resume replay" : "Resume game") : "Play a game";
     $("calendar").hidden = $("puzzle-actions").hidden = !daily;
     $("match").hidden = $("game-options").hidden = daily;
     $("game-actions").hidden = daily || replay;
     $("replay-actions").hidden = !replay;
-    $("secondary").hidden = replay;
-    if (daily) renderPuzzle();
+    $("secondary").hidden = !daily;
+    if (setup) updateDraft();
+    else if (daily) renderPuzzle();
     else renderGame();
+    if (changed && main.getBoundingClientRect().top < 0) window.scrollTo(0, 0);
   }
 
   function openPuzzle(day, fromLink = false) {
@@ -85,7 +112,7 @@
     puzzle = {...next, stats, key};
     if (!fromLink && (stats.solved || stats.revealed)) links.playMove(puzzle.game, puzzle.answer);
     mode = "daily";
-    history.replaceState(null, "", day === links.today() ? url() : url("puzzle", day));
+    setLocation("puzzle", day === links.today() ? "today" : day);
     render();
   }
 
@@ -179,7 +206,7 @@
   function changeDay(delta) { openPuzzle(links.shiftDate(puzzle.day,delta)); }
   $("previous").onclick = () => changeDay(-1);
   $("next").onclick = () => changeDay(1);
-  $("daily").onclick = () => openPuzzle(links.today());
+  $("daily").onclick = () => loadPuzzle(links.today());
 
   function defaultEngine(rules) {
     return chess.isClassicRules(rules) ? "classic-stockfish" : "variant-ml-hybrid";
@@ -187,6 +214,7 @@
 
   function start(game, settings = {}, replay = false) {
     Opponent.stop();
+    savedSetup = null;
     const {rules} = game.state;
     const side = settings.side || game.state.turn;
     const engine = settings.engine || "auto";
@@ -207,7 +235,7 @@
   function enterGame() {
     mode = match.moves ? "replay" : "play";
     const encoded = match.moves ? [links.maskFor(match.game.state.rules), ...match.moves].join(".") : links.encodeGame(match.game);
-    history.replaceState(null,"",url(mode,encoded));
+    setLocation(mode, encoded);
     render();
     computerTurn();
   }
@@ -260,7 +288,7 @@
     const last = game.moveHistory.at(-1);
     const finished = state !== "active";
     if (!moves && !computerToMove() && count <= 512) {
-      history.replaceState(null, "", url("play", links.encodeGame(game)));
+      setLocation("play", links.encodeGame(game));
     }
     $("match").textContent = moves ? "Game replay" : computer ? engineName[backend] + " · You play " + color(side) : "Two players · Same board";
     $("headline").textContent = moves ? "Move " + count + " of " + moves.length : chess.isClassicRules(rules) ? "Classic chess" : "Your game";
@@ -283,7 +311,10 @@
     $("move-log").scrollTop = $("move-log").scrollHeight;
     $("action").querySelector("span").textContent = moves ? "Play from here" : "New game";
     $("action").disabled = !!moves && finished;
-    $("secondary").textContent = "Shuffle rules";
+    if (!moves) {
+      checkRules(rules);
+      $("variant-note").textContent = "Change a rule to set up a new game.";
+    }
     if (moves) {
       $("timeline").max = moves.length;
       $("timeline").value = count;
@@ -314,40 +345,117 @@
   $("local").onclick = () => { match.failure = match.computer = false; render(); };
   $("flip").onclick = () => { match.flipped = !match.flipped; render(); };
   $("play").onclick = () => {
-    if (mode === "play" || mode === "replay") return openSettings();
-    if (match) return enterGame();
-    start(new chess.ChessGame(read(rulesKey) || {friendlyFire:true}));
+    if (mode === "setup") return;
+    if (mode === "daily" && savedSetup) return openSettings(savedSetup.rules, savedSetup);
+    if (mode === "daily" && match) return enterGame();
+    openSettings(match?.game.state.rules || defaults());
   };
 
   function draftRules() {
     return Object.fromEntries(links.keys.map(k => [k, $(k).checked]));
   }
-  function setDraft(rules) {
+
+  function checkRules(rules) {
     for (const key of links.keys) $(key).checked = !!rules[key];
-    updateDraft();
+    $("classic").setAttribute("aria-pressed", chess.isClassicRules(rules));
+    $("all-rules").setAttribute("aria-pressed", links.keys.every(key => rules[key]));
   }
+
+  // Demonstrate the last rule switched on, using the actual combination selected.
+  function exampleFor(rules) {
+    if (!rules[exampleRule]) exampleRule = links.keys.find(key => rules[key]);
+    switch (exampleRule) {
+      case "friendlyFire": return rules.kamikaze
+        ? ["Watch White lose two pieces in one move", "White lost a bishop and a pawn. Black hasn’t moved yet.", "f1e2"]
+        : ["Watch the king take his own queen", "Black is up a queen without having made a move.", "e1d1"];
+      case "kamikaze": return ["Watch both pawns disappear", "White took the pawn on d5. Both pawns disappeared.", "e2e4", "d7d5", "e4d5"];
+      case "wrapAround": return ["Watch a knight go from a3 to h5", "The knight went off the left edge and landed on h5.", "b1a3", "g8f6", "a3h5"];
+      case "doubleDirectionPawns": return ["Watch a pawn back up", "White had second thoughts about e4.", "e2e4", "d7d5", "e4e3"];
+      case "jumpPawns": return ["Watch a pawn move four squares in two turns", "Two moves in and White’s pawn is already on b6.", "b2b4", "d7d5", "b4b6"];
+    }
+  }
+
+  function showOpening(rules, black) {
+    clearTimeout(previewTimer);
+    $("continue-example").hidden = true;
+    const preview = new chess.ChessGame(rules);
+    const moves = preview.analysis.legalMoves;
+    const own = moves.filter(m => m.isFriendlyCapture).length;
+    $("opening-count").textContent = moves.length + " possible opening moves." +
+      (own ? " " + own + " of them take your own pieces." : "");
+    const example = exampleFor(rules);
+    $("example").hidden = !example;
+    // Starting from a preview move is safe only when there's no match to replace.
+    ChessBoard.update({game:preview, flipped:black, locked:black || !!match, onMove:move => {
+      applySettings(preview);
+      humanMove(move);
+    }});
+    if (!example) return;
+    const [title, explanation, ...sequence] = example;
+    $("example").querySelector("span").textContent = title;
+    $("example").querySelector("use").setAttribute("href", "./assets/icons.svg#play");
+    $("example").onclick = () => {
+      $("example").onclick = () => showOpening(rules, black);
+      $("example").querySelector("span").textContent = "Reset board";
+      $("example").querySelector("use").setAttribute("href", "./assets/icons.svg#undo");
+      const step = () => {
+        links.playMove(preview, sequence.shift());
+        ChessBoard.update({game:preview, flipped:black, locked:true});
+        if (sequence.length) {
+          $("opening-count").textContent = preview.moveHistory.join(" · ");
+          previewTimer = setTimeout(step, 750);
+        } else {
+          $("opening-count").textContent = explanation;
+          $("continue-example").hidden = !!match;
+          $("continue-example").onclick = () => applySettings(preview);
+        }
+      };
+      step();
+    };
+  }
+
   function updateDraft() {
     const rules = draftRules();
     const human = $("opponent").value === "human";
+    const black = !human && $("side").value === "b";
+    const classic = chess.isClassicRules(rules);
     $("side-field").hidden = $("engines").hidden = human;
     for (const option of $("engine").options) {
-      option.disabled = (option.value === "classic-stockfish" && !chess.isClassicRules(rules)) ||
-        (option.value === "variant-ml-hybrid" && chess.isClassicRules(rules));
+      option.disabled = (option.value === "classic-stockfish" && !classic) ||
+        (option.value === "variant-ml-hybrid" && classic);
     }
     if ($("engine").selectedOptions[0]?.disabled) $("engine").value = "auto";
+    $("engine").options[0].textContent = "Auto · " + engineName[defaultEngine(rules)];
     $("time").disabled = $("engine").value === "prototype-heuristic";
-    $("apply").hidden = mode !== "play" || match.game.analysis.status !== "active" ||
+    $("apply").hidden = !match || !!match.moves || match.game.analysis.status !== "active" ||
       !match.game.history.length || links.maskFor(match.game.state.rules) !== links.maskFor(rules);
+    $("cancel-setup").hidden = !match;
+    $("cancel-setup").textContent = match?.moves ? "Back to replay" : "Back to game";
+    const engine = $("engine").value === "auto" ? defaultEngine(rules) : $("engine").value;
+    const hybrid = !human && engine === "variant-ml-hybrid";
+    $("edit-match").querySelector("span").textContent = human ? "Two players · Same board" :
+      "Play " + color($("side").value) + " vs. " + engineName[engine];
     $("engine-note").textContent = human ? "Take turns on this board." :
-      $("engine").value === "auto" ? "Auto will use " + engineName[defaultEngine(rules)] + "." : "";
+      hybrid ? "The same neural network helps my engine play all 31 variants." :
+      engine === "classic-stockfish" ? "Stockfish plays ordinary chess." :
+      engine === "prototype-heuristic" ? "Looks one move ahead." : "My search engine, with the neural network turned off.";
+    $("ai-note").hidden = !hybrid;
+    $("variant-note").textContent = classic ? "All five off. Ordinary chess." : "Combine any of the five rules.";
+    showOpening(rules, black);
   }
-  function openSettings() {
-    $("side").value = match?.side || "w";
-    $("opponent").value = match?.computer === false ? "human" : "computer";
-    $("engine").value = match?.engine || "auto";
-    $("time").value = match?.time || 600;
-    setDraft(mode === "daily" ? puzzle.game.state.rules : match.game.state.rules);
-    $("settings").showModal();
+
+  function openSettings(rules, settings = match) {
+    if (mode !== "setup") {
+      $("side").value = settings?.side || "w";
+      $("opponent").value = settings?.computer === false ? "human" : "computer";
+      $("engine").value = settings?.engine || "auto";
+      $("time").value = settings?.time || 600;
+    }
+    mode = "setup";
+    savedSetup = null;
+    checkRules(rules);
+    if (!match) setLocation();
+    render();
   }
 
   for (const key of links.keys) {
@@ -355,7 +463,14 @@
     const input = document.createElement("input");
     input.type = "checkbox";
     input.id = input.name = key;
-    label.append(input, names[key][0]);
+    input.setAttribute("aria-label", names[key][0]);
+    input.setAttribute("aria-describedby", key + "-summary");
+    const summary = document.createElement("span");
+    summary.id = key + "-summary";
+    summary.textContent = summaries[key];
+    const title = document.createElement("strong");
+    title.textContent = names[key][0];
+    label.append(title, summary, input);
     $("variants").append(label);
     $("rule-guide").append(ruleText(key));
   }
@@ -370,34 +485,48 @@
   }
   $("promotion-panel").onclose = () => { pending = null; };
   $("new-game").onchange = updateDraft;
-  $("random").onclick = () => setDraft(links.randomRules(draftRules()));
-  $("classic").onclick = () => setDraft(chess.DEFAULT_RULES);
-  $("apply").onclick = () => applySettings(true);
+  $("edit-match").onclick = () => {
+    const expand = $("edit-match").getAttribute("aria-expanded") !== "true";
+    $("edit-match").setAttribute("aria-expanded", expand);
+    $("edit-match").querySelector("strong").textContent = expand ? "Done" : "Edit";
+  };
+  $("variants").onchange = event => {
+    if (event.target.checked) exampleRule = event.target.id;
+    openSettings(draftRules());
+  };
+  $("random").onclick = () => openSettings(links.randomRules(draftRules()));
+  $("classic").onclick = () => openSettings(chess.DEFAULT_RULES);
+  $("all-rules").onclick = () => openSettings(links.rulesFor(31));
+  $("cancel-setup").onclick = () => {
+    savedSetup = null;
+    enterGame();
+  };
+  $("apply").onclick = () => applySettings(match.game);
   $("new-game").onsubmit = event => {
     event.preventDefault();
-    applySettings(false);
+    applySettings(new chess.ChessGame(draftRules()));
   };
-  function applySettings(resume) {
-    const rules = draftRules();
-    save(rulesKey,rules);
-    $("settings").close();
-    start(resume ? match.game : new chess.ChessGame(rules), {opponent:$("opponent").value,side:$("side").value,
+  function applySettings(game) {
+    save(rulesKey,game.state.rules);
+    start(game, {opponent:$("opponent").value,side:$("side").value,
       time:Number($("time").value),engine:$("engine").value});
   }
   $("action").onclick = () => {
-    if (mode === "daily" && match?.game.history.length && match.game.analysis.status === "active") openSettings();
+    if (mode === "daily" && match?.game.history.length && match.game.analysis.status === "active") openSettings(puzzle.game.state.rules);
     else if (mode === "daily") start(new chess.ChessGame(puzzle.game.state.rules));
     else if (mode === "replay") start(match.game);
-    else openSettings();
+    else openSettings(match.game.state.rules);
   };
   $("secondary").onclick = () => {
     if (mode === "daily" && puzzle.day !== links.today()) return openPuzzle(links.today());
-    openSettings();
-    if (mode === "play") setDraft(links.randomRules(draftRules()));
+    openSettings(puzzle.game.state.rules);
   };
   $("help").onclick = () => $("how").showModal();
-  $("about").onclick = () => $("info").showModal();
-  $("custom").onclick = () => { $("how").close(); openSettings(); };
+  $("ai-note").onclick = $("about").onclick = () => $("info").showModal();
+  $("custom").onclick = () => {
+    $("how").close();
+    if (mode !== "setup") openSettings(mode === "daily" ? puzzle.game.state.rules : match.game.state.rules);
+  };
   for (const button of document.querySelectorAll(".close")) {
     button.onclick = () => button.closest("dialog").close();
   }
@@ -470,27 +599,50 @@
     catch (error) { if (error.name !== "AbortError") $("copy-status").textContent = "Try copying the link instead."; }
   };
 
-  async function init() {
-    puzzles = await fetch("./assets/puzzles.json").then(response => response.json());
+  function linkError(message) {
+    if (!mode) openSettings(defaults());
+    $("error").textContent = message;
+    $("notice").showModal();
+  }
+
+  async function loadPuzzle(day, fromLink = false) {
+    if (!puzzles) {
+      $("daily").disabled = true;
+      main.inert = $("play").disabled = $("help").disabled = true;
+      try {
+        const response = await fetch("./assets/puzzles.json");
+        if (!response.ok) throw new Error();
+        puzzles = await response.json();
+      } catch {
+        return linkError("Couldn’t load the puzzles. You can still play a game.");
+      } finally {
+        $("daily").disabled = false;
+        main.inert = $("play").disabled = $("help").disabled = false;
+      }
+    }
+    if (mode === "setup") {
+      savedSetup = {rules:draftRules(), side:$("side").value, computer:$("opponent").value === "computer",
+        engine:$("engine").value, time:$("time").value};
+    }
     try {
-      if (params.has("replay") || params.has("play")) {
-        const replay = params.has("replay");
-        const game = links.decodeGame(params.get(replay ? "replay" : "play"));
-        start(game,{},replay);
-      } else openPuzzle(params.get("puzzle") || links.today(), params.has("puzzle"));
+      openPuzzle(day, fromLink);
     } catch (error) {
-      openPuzzle(links.today());
-      $("error").textContent = error.message;
-      $("notice").showModal();
+      linkError(error.message);
     }
   }
-  // A slow puzzle download shouldn't leave half-initialized controls clickable.
-  const controls = document.querySelectorAll("header, main, footer");
-  controls.forEach(el => { el.inert = true; });
-  init().catch(() => {
-    $("daily").disabled = true;
-    start(new chess.ChessGame({friendlyFire:true}),{opponent:"human"});
-    $("error").textContent = "Couldn’t load the puzzles. You can still play a local game.";
-    $("notice").showModal();
-  }).finally(() => controls.forEach(el => { el.inert = false; }));
+
+  if (params.has("replay") || params.has("play")) {
+    try {
+      const replay = params.has("replay");
+      const game = links.decodeGame(params.get(replay ? "replay" : "play"));
+      start(game,{},replay);
+    } catch (error) {
+      linkError(error.message);
+    }
+  } else if (params.has("puzzle")) {
+    const day = params.get("puzzle");
+    loadPuzzle(day === "today" ? links.today() : day, day !== "today");
+  } else {
+    openSettings(defaults());
+  }
 }());

@@ -1,12 +1,58 @@
 # Chaos Chess
 
-[Play today’s puzzle](https://www.jasonwillems.com/chaos-chess/) · [Play against the computer](https://www.jasonwillems.com/chaos-chess/?play=1)
+**Can I teach one neural network to play 31 different versions of chess?**
 
-One of the first things you learn in chess is that you have to move a pawn to get your bishop out. But what if you could just take the pawn?
+White has 20 possible opening moves in chess. If you let players take their own pieces, that number goes up to 39. One of the new options is for the king to take his own queen.
 
-[![White to move in a game of Chaos Chess with friendly fire enabled](assets/chaos-chess-screenshot.png)](https://www.jasonwillems.com/chaos-chess/?puzzle=2026-12-13)
+I was curious what Stockfish would make of this. It quite reasonably considers it an illegal move.
 
-I made five changes to the rules of chess. You can turn them on individually or, if you’re feeling particularly ambitious, [all at once](https://www.jasonwillems.com/chaos-chess/?play=31).
+So I wrote a chess engine with five optional rules, generated 1,407 positions from 40 games and trained a [small neural network](assets/models/variant-ml-hybrid-v1.json) in [PyTorch](scripts/train-value-model-torch.py) to estimate who’s ahead. My alpha-beta search uses the same network in all 31 variants.
+
+[Play Chaos Chess](https://www.jasonwillems.com/chaos-chess/) · [How the AI works](docs/how-the-ai-works.md) · [Train a model](docs/training.md) · [Experiment log](docs/experiment-log.md)
+
+## Does the network pay any attention to the rules?
+
+Five of the network’s 842 inputs tell it which rules are in effect. I tried turning them off without telling the rest of the engine. For each variant I let the engine look ahead exactly two half-moves, White’s opening and Black’s reply.
+
+| First move as White | Search alone | Search + network | Same network, five inputs set to zero |
+| --- | :---: | :---: | :---: |
+| Friendly fire | e4 | b3 | b3 |
+| Kamikaze | e4 | e4 | e4 |
+| Friendly fire + Kamikaze | e4 | **b3** | **e4** |
+| All five rules | e4 | b3 | b3 |
+
+Adding the network changed the opening move in **16 of 31 variants**. Four of those broke ties in the original evaluation. At this depth I can reproduce the hybrid’s opening repertoire with one line of code.
+
+```js
+return rules.friendlyFire ? "b3" : "e4";
+```
+
+The odd part is that hiding the rules from the network only changed **two** of those moves. The engine still knows what’s legal, so the positions the network sees can be quite different. It’s also possible for the scores to change without changing which move comes out on top.
+
+You can [run the experiment](scripts/compare-openings.js) with Node.js and the weights in this repo. The browser plays against a clock and may search to a different depth.
+
+```sh
+node scripts/compare-openings.js 3   # Friendly fire + Kamikaze
+node scripts/compare-openings.js     # All 31 variants
+```
+
+## Does the network make the engine stronger?
+
+I don’t know yet. In two earlier tests against my original search engine, the hybrid won five variant games and lost two. I stopped the other 69 after 30 moves apiece. I’d originally counted those as draws. I also found that 141 of the 281 validation positions had identical inputs in training. [Here’s what I got wrong.](docs/experiment-log.md#a-correction-to-the-may-results)
+
+## What’s in the engine?
+
+- **[Search](src/computer-engines.js)** uses iterative deepening, alpha-beta pruning and a transposition table. I use the same engine to [generate games](scripts/selfplay.js) and, with a separate search budget, to score the positions for training.
+- **[The value network](scripts/train-value-model-torch.py)** sees the board [from the perspective of the player to move](src/position-encoder.js). A single hidden layer of 64 tanh units maps the 842 inputs to a score. The model has 54,017 parameters.
+- **[Browser inference](src/variant-worker.js)** runs in a Web Worker. ML Hybrid gives the network 10% of the evaluation at the end of each line. Choose Variant Search to play against the same engine with the network switched off.
+
+I’ve also tried teaching the engine [which move to consider first](scripts/train-policy-model-torch.py), [how the search scores are distributed across moves](scripts/train-policy-distill-torch.py) and [which of two moves it should prefer](scripts/train-policy-pairwise-torch.py). Every millisecond spent asking the network for advice is a millisecond I could have spent searching.
+
+## The game
+
+[![Chaos Chess with five rule switches beside the board and ML Hybrid selected](assets/chaos-chess-screenshot.png)](https://www.jasonwillems.com/chaos-chess/)
+
+You can change one rule at a time or turn on [all five at once](https://www.jasonwillems.com/chaos-chess/?play=31). Turn them all off and you can play Stockfish.
 
 - **Friendly fire** lets you take your own pieces, with the exception of your king.
 - **Kamikaze** costs you the piece you capture with. Trading a queen for a pawn gets expensive fairly quickly.
@@ -14,19 +60,9 @@ I made five changes to the rules of chess. You can turn them on individually or,
 - **Two-way pawns** can move and capture backwards.
 - **Jump pawns** can advance two squares on any turn, provided both squares are empty.
 
-There’s a [mate in one](https://www.jasonwillems.com/chaos-chess/) every day. If you’re in the middle of a game and think a friend could do a better job getting you out of trouble, **Share** gives them your position to play against the computer. You can also send a replay.
+There’s a [mate in one](https://www.jasonwillems.com/chaos-chess/?puzzle=today) every day. If you’re in the middle of a game and think a friend could do a better job getting you out of trouble, **Share** gives them your position to play against the computer. You can also send a replay.
 
 [The finer points of the rules](docs/rules.md) include what happens to en passant when a pawn can move two squares backwards.
-
-## Playing against the computer
-
-Stockfish plays the one version of chess here that already has a perfectly good chess engine. That left me with 31 others.
-
-I wrote a search engine for the variants and used it to generate training data for a small neural network. The two share the work in **ML Hybrid**, the default opponent for variant games. You can switch to **Variant Search** to play without the network. Both run in your browser.
-
-Does the network help? My first set of results looked encouraging until I went back through the games. Of the 80 I’d used to confirm the result, **71 were still in progress** when the benchmark stopped them. I’m still working on it.
-
-[How the AI works](docs/how-the-ai-works.md) · [Experiment log](docs/experiment-log.md) · [Training instructions](docs/training.md)
 
 ## Running locally
 
