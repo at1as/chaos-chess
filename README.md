@@ -46,6 +46,8 @@ This time I’ve generated [95,808 positions from 2,840 games](docs/variant-data
 
 I haven’t trained the new network yet. I did catch [a pawn and a knight taking two different routes to the same board](docs/variant-dataset.md#how-a-pawn-and-a-knight-gave-me-the-same-position).
 
+It took about 12 hours to play those games. The [dataset](docs/variant-dataset.md#use-the-games-in-this-repo) compresses to 7.76 MiB, so I’ve included it in the repo.
+
 ## What’s in the engine?
 
 - **[Search](src/computer-engines.js)** uses iterative deepening, alpha-beta pruning and a transposition table. I use the same engine to [generate games](scripts/selfplay.js) and, with a separate search budget, to score the positions for training.

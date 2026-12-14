@@ -6,6 +6,19 @@ There’s a small catch. If I leave that one variant out of training, I can stil
 
 The [first experiment](../experiments/friendly-fire-kamikaze.json) leaves out **all eight** combinations containing both rules. The other 23 go into training. I’ve left ordinary chess out altogether.
 
+## Use the games in this repo
+
+I’ve included [the 2,840 games and their scored positions](../experiments/datasets/friendly-fire-kamikaze-v1.tar.gz). The archive takes up 7.76 MiB and expands to about 212 MiB. Run these commands from the repo root.
+
+```sh
+tar -xkzf experiments/datasets/friendly-fire-kamikaze-v1.tar.gz
+shasum -a 256 -c experiments/friendly-fire-kamikaze.sha256
+```
+
+You should see seven files marked `OK` under `ml/experiments/friendly-fire-kamikaze/`. The `k` flag keeps tar from overwriting existing files. If you’ve already unpacked the archive or generated the data yourself, just run the checksum command.
+
+For training, use `train.jsonl` and `validation.jsonl` directly. The positions are already split by game, so skip `make export-dataset`. The [replay check](#check-a-run) is optional and needs the same Node.js version I used. You can also [play the games from scratch](#generate-the-full-dataset) if you have half a day to spare.
+
 ## The first 2,840 games
 
 On December 14, 2026, I finished generating **95,808 positions**. I haven’t trained a network on them yet.
@@ -47,6 +60,8 @@ node scripts/variant-dataset.js verify --smoke
 The plan prints the settings and the variant numbers. The short run plays 154 six-ply games, two per variant in each applicable split. It uses a one-ply teacher, a separate seed and its own directory under `ml/experiments/friendly-fire-kamikaze-smoke/`. It’s useful for finding bugs. I wouldn’t train a serious opponent on it.
 
 ## Generate the full dataset
+
+If you unpacked the archive above, the build command will find the completed run and verify it. To play the games again, give **both** commands a fresh directory with `--out ml/experiments/repeat`.
 
 ```sh
 node scripts/variant-dataset.js build
@@ -91,10 +106,10 @@ The [build script](../scripts/variant-dataset.js) writes `plan.json` before the 
 
 Verification reconstructs the retained positions from the moves, checks their inputs and target calculation, and checks for overlapping positions and missing variants. It also compares SHA-256 checksums for all five JSONL files. It doesn’t repeat the teacher search. The build writes `manifest.json` only after verification succeeds.
 
-To compare your files with [the December run](../experiments/friendly-fire-kamikaze.sha256), use the same Node version and default configuration, then run this from the repo root.
+To replay the positions in the archive, use Node.js 20.19.0 and run this from the repo root.
 
 ```sh
-shasum -a 256 -c experiments/friendly-fire-kamikaze.sha256
+node scripts/variant-dataset.js verify
 ```
 
-The four position files go straight into the [value trainer](../scripts/train-value-model-torch.py) using `--train` and `--validation` for the first two. The older `make export-dataset` command reshuffles positions and belongs to the [earlier experiments](training.md).
+The [published checksums](../experiments/friendly-fire-kamikaze.sha256) cover the five JSONL files, the plan and the manifest. The archive leaves out the per-game checkpoints. You only need those to resume an interrupted build.
