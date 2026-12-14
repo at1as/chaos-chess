@@ -28,6 +28,8 @@ def check(page, base):
         square(uci[2:]).click()
 
     visit("")
+    expect(page.get_by_role("link", name="About Jason Willems")).to_have_attribute("href", "https://www.jasonwillems.com/")
+    expect(page.get_by_role("link", name="View code on GitHub")).to_have_attribute("href", "https://github.com/at1as/chaos-chess")
     expect(find("#variants input")).to_have_count(5)
     expect(find("#friendlyFire")).to_be_checked()
     expect(find("#opening-count")).to_contain_text("39 possible opening moves")
