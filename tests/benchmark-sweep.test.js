@@ -55,7 +55,21 @@ test("cap-limited games are counted separately from actual draws", () => {
   assert.equal(run.totals.unfinished,2);
   assert.equal(run.perSeed[0].aggregate.candidateWhite.unfinished,1);
   assert.equal(run.perSeed[0].aggregate.candidateBlack.unfinished,1);
-  assert.equal(run.totals.score,0.5);
-  assert.equal(run.totals.candidateWhiteScore,0.5);
-  assert.equal(run.totals.candidateBlackScore,0.5);
+  assert.equal(run.totals.moveLimits,2);
+  assert.equal(run.totals.score,null);
+  assert.equal(run.totals.candidateWhiteScore,null);
+  assert.equal(run.totals.candidateBlackScore,null);
+  assert.match(sweep.formatSweepSummary(run), /finished games only\): n\/a/);
+});
+
+test("the scores exclude repetitions and capped games for each colour and in total", () => {
+  const aggregate = sweep.aggregateColorBalancedPair(
+    {games: 4, whiteWins: 2, blackWins: 0, draws: 1, unfinished: 1, repetitions: 1, totalPlies: 50},
+    {games: 4, whiteWins: 1, blackWins: 0, draws: 0, unfinished: 3, moveLimits: 3, totalPlies: 80}
+  );
+  assert.equal(aggregate.candidateWhite.score, 2.5 / 3);
+  assert.equal(aggregate.candidateBlack.score, 0);
+  assert.equal(aggregate.score, 2.5 / 4);
+  assert.equal(aggregate.repetitions, 1);
+  assert.equal(aggregate.moveLimits, 3);
 });

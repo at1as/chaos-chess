@@ -5,11 +5,11 @@ const path = require("node:path");
 const {
   parseArgs,
   parseRulesSpec,
-  playGame,
   ensureParentDir,
   loadModelPayload,
   createSeededRandom
 } = require("./ai-common.js");
+const {playMatch} = require("./match-play.js");
 
 function parseBooleanFlag(value) {
   if (value === undefined || value === null || value === "") {
@@ -90,13 +90,15 @@ function runBenchmarkSuite(config) {
     blackWins: 0,
     draws: 0,
     unfinished: 0,
+    repetitions: 0,
+    moveLimits: 0,
     totalPlies: 0,
     byStatus: {},
     gameSummaries: []
   };
 
   for (let gameIndex = 0; gameIndex < games; gameIndex += 1) {
-    const result = playGame({
+    const result = playMatch({
       gameId: `benchmark-${gameIndex + 1}`,
       rules: parseRulesSpec(rulesSpec, randomFn),
       whiteBot,
@@ -121,6 +123,8 @@ function runBenchmarkSuite(config) {
       summary.draws += 1;
     } else {
       summary.unfinished += 1;
+      if (result.summary.status === "repetition") summary.repetitions++;
+      if (result.summary.status === "moveLimit") summary.moveLimits++;
     }
   }
 
@@ -184,8 +188,8 @@ function main(argv) {
     `Seed: ${summary.seed}`,
     `White wins: ${summary.whiteWins}`,
     `Black wins: ${summary.blackWins}`,
-    `Draws: ${summary.draws}`,
-    `Unfinished: ${summary.unfinished}`,
+    `Stalemates: ${summary.draws}`,
+    `Unfinished: ${summary.unfinished} (${summary.repetitions} repetitions, ${summary.moveLimits} move limits)`,
     `Average plies: ${summary.averagePlies.toFixed(1)}`,
     outputPath ? `Saved JSON summary to ${outputPath}` : null
   ].filter(Boolean).join("\n") + "\n");
