@@ -21,18 +21,21 @@ function aggregateColorBalancedPair(candidateAsWhite, candidateAsBlack) {
     games: candidateAsWhite.games,
     wins: candidateAsWhite.whiteWins,
     losses: candidateAsWhite.blackWins,
-    draws: candidateAsWhite.draws
+    draws: candidateAsWhite.draws,
+    unfinished: candidateAsWhite.unfinished || 0
   };
   const candidateBlack = {
     games: candidateAsBlack.games,
     wins: candidateAsBlack.blackWins,
     losses: candidateAsBlack.whiteWins,
-    draws: candidateAsBlack.draws
+    draws: candidateAsBlack.draws,
+    unfinished: candidateAsBlack.unfinished || 0
   };
   const totalGames = candidateWhite.games + candidateBlack.games;
   const wins = candidateWhite.wins + candidateBlack.wins;
   const losses = candidateWhite.losses + candidateBlack.losses;
   const draws = candidateWhite.draws + candidateBlack.draws;
+  const unfinished = candidateWhite.unfinished + candidateBlack.unfinished;
   const averagePlies = (
     candidateAsWhite.totalPlies +
     candidateAsBlack.totalPlies
@@ -43,15 +46,16 @@ function aggregateColorBalancedPair(candidateAsWhite, candidateAsBlack) {
     wins,
     losses,
     draws,
-    score: (wins + (draws * 0.5)) / totalGames,
+    unfinished,
+    score: (wins + ((draws + unfinished) * 0.5)) / totalGames,
     averagePlies,
     candidateWhite: {
       ...candidateWhite,
-      score: (candidateWhite.wins + (candidateWhite.draws * 0.5)) / candidateWhite.games
+      score: (candidateWhite.wins + (candidateWhite.draws + candidateWhite.unfinished) * 0.5) / candidateWhite.games
     },
     candidateBlack: {
       ...candidateBlack,
-      score: (candidateBlack.wins + (candidateBlack.draws * 0.5)) / candidateBlack.games
+      score: (candidateBlack.wins + (candidateBlack.draws + candidateBlack.unfinished) * 0.5) / candidateBlack.games
     }
   };
 }
@@ -103,14 +107,17 @@ function runColorBalancedSweep(config) {
       wins: 0,
       losses: 0,
       draws: 0,
+      unfinished: 0,
       totalPlies: 0,
       candidateWhiteGames: 0,
       candidateWhiteWins: 0,
       candidateWhiteLosses: 0,
+      candidateWhiteUnfinished: 0,
       candidateWhiteDraws: 0,
       candidateBlackGames: 0,
       candidateBlackWins: 0,
       candidateBlackLosses: 0,
+      candidateBlackUnfinished: 0,
       candidateBlackDraws: 0
     }
   };
@@ -179,29 +186,32 @@ function runColorBalancedSweep(config) {
     summary.totals.wins += aggregate.wins;
     summary.totals.losses += aggregate.losses;
     summary.totals.draws += aggregate.draws;
+    summary.totals.unfinished += aggregate.unfinished;
     summary.totals.totalPlies += candidateAsWhite.totalPlies + candidateAsBlack.totalPlies;
     summary.totals.candidateWhiteGames += aggregate.candidateWhite.games;
     summary.totals.candidateWhiteWins += aggregate.candidateWhite.wins;
     summary.totals.candidateWhiteLosses += aggregate.candidateWhite.losses;
+    summary.totals.candidateWhiteUnfinished += candidateAsWhite.unfinished;
     summary.totals.candidateWhiteDraws += aggregate.candidateWhite.draws;
     summary.totals.candidateBlackGames += aggregate.candidateBlack.games;
     summary.totals.candidateBlackWins += aggregate.candidateBlack.wins;
     summary.totals.candidateBlackLosses += aggregate.candidateBlack.losses;
+    summary.totals.candidateBlackUnfinished += candidateAsBlack.unfinished;
     summary.totals.candidateBlackDraws += aggregate.candidateBlack.draws;
   }
 
   summary.totals.score = (
     summary.totals.wins +
-    (summary.totals.draws * 0.5)
+    ((summary.totals.draws + summary.totals.unfinished) * 0.5)
   ) / summary.totals.totalGames;
   summary.totals.averagePlies = summary.totals.totalPlies / summary.totals.totalGames;
   summary.totals.candidateWhiteScore = (
     summary.totals.candidateWhiteWins +
-    (summary.totals.candidateWhiteDraws * 0.5)
+    ((summary.totals.candidateWhiteDraws + summary.totals.candidateWhiteUnfinished) * 0.5)
   ) / summary.totals.candidateWhiteGames;
   summary.totals.candidateBlackScore = (
     summary.totals.candidateBlackWins +
-    (summary.totals.candidateBlackDraws * 0.5)
+    ((summary.totals.candidateBlackDraws + summary.totals.candidateBlackUnfinished) * 0.5)
   ) / summary.totals.candidateBlackGames;
 
   return summary;
@@ -217,6 +227,7 @@ function formatSweepSummary(summary) {
     `Candidate wins: ${summary.totals.wins}`,
     `Reference wins: ${summary.totals.losses}`,
     `Draws: ${summary.totals.draws}`,
+    `Unfinished (scored as half a point): ${summary.totals.unfinished}`,
     `Candidate score: ${summary.totals.score.toFixed(3)}`,
     `Candidate as White score: ${summary.totals.candidateWhiteScore.toFixed(3)}`,
     `Candidate as Black score: ${summary.totals.candidateBlackScore.toFixed(3)}`,
@@ -226,6 +237,8 @@ function formatSweepSummary(summary) {
 
 function main(argv) {
   const args = parseArgs(argv);
+  const useBundled = (args.candidate || "hybrid") === "hybrid" &&
+    !args["candidate-model"] && !args.model && !args["candidate-policy-model"] && !args["candidate-ordering-model"];
   const summary = runColorBalancedSweep({
     candidateBot: args.candidate || "hybrid",
     referenceBot: args.reference || "search",
@@ -235,10 +248,10 @@ function main(argv) {
     maxPlies: Number(args["max-plies"]) || 160,
     gamesPerSeed: Number(args["games-per-seed"]) || 8,
     seeds: args.seeds,
-    candidateModelPath: args["candidate-model"] || args.model || null,
+    candidateModelPath: args["candidate-model"] || args.model || (useBundled ? "assets/models/variant-ml-hybrid-v1.json" : null),
     candidateOrderingModelPath: args["candidate-ordering-model"] || null,
     candidatePolicyModelPath: args["candidate-policy-model"] || null,
-    candidateBlendWeight: args["candidate-blend"] ? Number(args["candidate-blend"]) : undefined,
+    candidateBlendWeight: args["candidate-blend"] ? Number(args["candidate-blend"]) : (useBundled ? 0.10 : undefined),
     candidateOrderingWeight: args["candidate-ordering-weight"] ? Number(args["candidate-ordering-weight"]) : undefined,
     candidatePolicyWeight: args["candidate-policy-weight"] ? Number(args["candidate-policy-weight"]) : undefined,
     candidatePolicyMaxPly: args["candidate-policy-max-ply"] ? Number(args["candidate-policy-max-ply"]) : undefined,

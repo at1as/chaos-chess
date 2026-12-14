@@ -24,7 +24,7 @@ help:
 		'  make eval-value     Evaluate a saved value model' \
 		'  make setup-torch    Install PyTorch deps into .venv' \
 		'  make benchmark      Compare search and heuristic bots' \
-		'  make benchmark-sweep Run a color-balanced AI benchmark sweep' \
+		'  make benchmark-sweep Smoke-test the bundled model with both colors' \
 		'' \
 		'Optional variables:' \
 		'  PORT=9000           Override the local server port'
@@ -42,6 +42,11 @@ check:
 	node --check src/move-encoder.js
 	node --check src/position-encoder.js
 	node --check src/app.js
+	node --check src/board.js
+	node --check src/challenges.js
+	node --check src/opponent.js
+	node --check src/variant-worker.js
+	node --check scripts/generate-puzzles.js
 	node --check scripts/ai-common.js
 	node --check scripts/candidate-score-data.js
 	node --check scripts/hard-position-data.js
@@ -55,7 +60,7 @@ check:
 	node --check scripts/export-pairwise-policy-dataset.js
 	node --check scripts/export-policy-dataset.js
 	node --check scripts/export-policy-distill-dataset.js
-	PYTHONPYCACHEPREFIX=/tmp/chess-plus-pycache python3 -m py_compile scripts/value_model.py scripts/train-value-model.py scripts/eval-value-model.py scripts/train-value-model-torch.py scripts/train-policy-model-torch.py scripts/train-policy-distill-torch.py scripts/train-policy-pairwise-torch.py
+	PYTHONPYCACHEPREFIX=/tmp/chess-plus-pycache python3 -m py_compile scripts/browser-smoke.py scripts/value_model.py scripts/train-value-model.py scripts/eval-value-model.py scripts/train-value-model-torch.py scripts/train-policy-model-torch.py scripts/train-policy-distill-torch.py scripts/train-policy-pairwise-torch.py
 
 selfplay:
 	node scripts/selfplay.js
@@ -64,7 +69,7 @@ benchmark:
 	node scripts/benchmark.js
 
 benchmark-sweep:
-	node scripts/benchmark-sweep.js
+	node scripts/benchmark-sweep.js --games-per-seed 1 --seeds smoke --rules friendlyFire --move-time 100 --max-plies 16
 
 export-dataset:
 	node scripts/export-dataset.js
@@ -76,7 +81,7 @@ export-policy-distill-dataset:
 	node scripts/export-policy-distill-dataset.js
 
 export-candidate-score-dataset:
-	node scripts/export-candidate-score-dataset.js
+	node scripts/export-candidate-score-dataset.js --train-input ml/datasets/policy-distill-train.jsonl --validation-input ml/datasets/policy-distill-validation.jsonl
 
 export-pairwise-policy-dataset:
 	node scripts/export-pairwise-policy-dataset.js

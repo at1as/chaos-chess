@@ -1,13 +1,12 @@
 # Experiment Log
 
-This file records the benchmark runs and observations that matter enough to keep in the public repo.
+## A correction to the May results
 
-The raw JSON outputs still live under ignored `ml/benchmarks/`, but the goal here is to preserve:
+I originally counted every game that hit the move limit as a draw. In the two exp5 confirmation runs, 71 out of 80 games were still in progress when I stopped them after 60 half-moves. The hybrid won seven and lost two. Four games used classic rules, including two of the wins. That leaves five wins, two losses and 69 unfinished games on variants.
 
-- what was run
-- why it was run
-- what the result means
-- what should happen next
+Another wrinkle showed up in the training data. Of the 281 validation positions for the exp5 value model, 141 had identical inputs in training. I wouldn’t infer much about performance on unfamiliar rules from the validation score below.
+
+I’ve kept the original numbers here so it’s possible to follow the experiments. In the older tables, “D” includes games that ran out of moves. New sweeps report unfinished games separately.
 
 ## Methodology Notes
 

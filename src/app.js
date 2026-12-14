@@ -1,997 +1,496 @@
 (function () {
   "use strict";
+  const chess = window.ChessPlus;
+  const links = window.Challenges;
+  const $ = id => document.getElementById(id);
+  const names = {
+    friendlyFire: ["Friendly fire", "You can take your own pieces (except the king)."],
+    wrapAround: ["Wrap around", "Move off the left side of the board and you’ll come back on the right. Checks don’t wrap."],
+    kamikaze: ["Kamikaze", "Take a piece and you lose yours as well. Kings can’t capture."],
+    doubleDirectionPawns: ["Two-way pawns", "Pawns can move and capture backwards. They still have to cross the board to get promoted."],
+    jumpPawns: ["Jump pawns", "Pawns can move two squares at a time, even after their first move. Both squares have to be clear."]
+  };
+  const engineName = {
+    "variant-ml-hybrid": "ML Hybrid", "variant-search-prototype": "Variant Search",
+    "classic-stockfish": "Stockfish", "prototype-heuristic": "Heuristic"
+  };
+  const color = side => side === "w" ? "White" : "Black";
+  const square = coord => chess.coordToAlgebraic(coord.x,coord.y);
+  const rulesKey = "chaos-chess.variant-settings";
+  let puzzles, puzzle, match, mode, pending, shared;
+  const params = new URLSearchParams(location.search);
 
-  var engine = window.ChessPlus;
-  var boardElement = document.getElementById("board");
-  var statusText = document.getElementById("status-text");
-  var variantSummary = document.getElementById("variant-summary");
-  var moveLog = document.getElementById("move-log");
-  var opponentForm = document.getElementById("opponent-form");
-  var computerModeInput = opponentForm.querySelector('input[name="opponentMode"][value="computer"]');
-  var computerModeCopy = document.getElementById("computer-mode-copy");
-  var variantForm = document.getElementById("variant-form");
-  var computerSideSelect = document.getElementById("computer-side-select");
-  var computerLevelSelect = document.getElementById("computer-level-select");
-  var computerEngineSelect = document.getElementById("computer-engine-select");
-  var engineInfoButton = document.getElementById("engine-info-button");
-  var computerDisclaimer = document.getElementById("computer-disclaimer");
-  var computerOnlyControls = Array.prototype.slice.call(document.querySelectorAll(".computer-only-control"));
-  var newGameButton = document.getElementById("new-game-button");
-  var undoButton = document.getElementById("undo-button");
-  var statusCard = document.querySelector(".status-card");
-  var boardPanel = document.querySelector(".board-panel");
-  var promotionPanel = document.getElementById("promotion-panel");
-  var promotionText = document.getElementById("promotion-text");
-  var promotionCancelButton = document.getElementById("promotion-cancel-button");
-  var promotionButtons = Array.prototype.slice.call(document.querySelectorAll(".promotion-option"));
-  var engineInfoModal = document.getElementById("engine-info-modal");
-  var engineInfoCloseButton = document.getElementById("engine-info-close-button");
-  var VARIANT_SETTINGS_STORAGE_KEY = "chaos-chess.variant-settings";
-  var VARIANT_ML_MODEL_URL = "./assets/models/variant-ml-hybrid-v1.json";
-  var classicWorkerEngine = typeof window.Worker === "function" &&
-    window.ChessPlusAI &&
-    window.ChessPlusAI.ClassicEngine
-    ? new window.ChessPlusAI.ClassicEngine({
-      workerUrl: "./vendor/stockfish/stockfish-18-lite-single.js"
-    })
-    : null;
-  var stockfishComputer = classicWorkerEngine &&
-    window.ChessPlusComputer &&
-    window.ChessPlusComputer.StockfishAdapter
-    ? new window.ChessPlusComputer.StockfishAdapter({
-      classicEngine: classicWorkerEngine
-    })
-    : null;
-  var variantSearchComputer = window.ChessPlusComputer &&
-    window.ChessPlusComputer.SearchVariantEngine
-    ? new window.ChessPlusComputer.SearchVariantEngine()
-    : null;
-  var heuristicVariantComputer = window.ChessPlusComputer &&
-    window.ChessPlusComputer.HeuristicVariantEngine
-    ? new window.ChessPlusComputer.HeuristicVariantEngine()
-    : null;
-  var variantMlHybridComputer = null;
-  var selectedSquare = null;
-  var legalMoves = [];
-  var lastMove = null;
-  var pendingPromotion = null;
-  var aiThinking = false;
-  var aiRequestToken = 0;
-  var newGameFeedbackTimeout = null;
-  var computerUnavailableReasons = {};
-  var squares = [];
-  var game = new engine.ChessGame(engine.DEFAULT_RULES);
-
-  function loadSavedRules() {
-    var rawValue;
-
-    try {
-      rawValue = window.localStorage.getItem(VARIANT_SETTINGS_STORAGE_KEY);
-    } catch (error) {
-      return engine.DEFAULT_RULES;
-    }
-
-    if (!rawValue) {
-      return engine.DEFAULT_RULES;
-    }
-
-    try {
-      return engine.normalizeRules(JSON.parse(rawValue));
-    } catch (error) {
-      return engine.DEFAULT_RULES;
-    }
+  function read(key) {
+    try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
   }
 
-  function saveRules(rules) {
-    try {
-      window.localStorage.setItem(
-        VARIANT_SETTINGS_STORAGE_KEY,
-        JSON.stringify(engine.normalizeRules(rules))
-      );
-    } catch (error) {
-      return;
-    }
+  function save(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* Private browsing */ }
   }
 
-  function currentRulesFromForm() {
-    return {
-      friendlyFire: variantForm.elements.friendlyFire.checked,
-      kamikaze: variantForm.elements.kamikaze.checked,
-      wrapAround: variantForm.elements.wrapAround.checked,
-      doubleDirectionPawns: variantForm.elements.doubleDirectionPawns.checked,
-      jumpPawns: variantForm.elements.jumpPawns.checked
-    };
+  function url(key, value) {
+    const result = new URL(location.pathname, location.origin);
+    if (key) result.searchParams.set(key, value);
+    return result.href;
   }
 
-  function applyRulesToForm(rules) {
-    var normalizedRules = engine.normalizeRules(rules);
-
-    variantForm.elements.friendlyFire.checked = normalizedRules.friendlyFire;
-    variantForm.elements.kamikaze.checked = normalizedRules.kamikaze;
-    variantForm.elements.wrapAround.checked = normalizedRules.wrapAround;
-    variantForm.elements.doubleDirectionPawns.checked = normalizedRules.doubleDirectionPawns;
-    variantForm.elements.jumpPawns.checked = normalizedRules.jumpPawns;
+  function ruleText(key) {
+    const p = document.createElement("p");
+    const strong = document.createElement("strong");
+    strong.textContent = names[key][0];
+    p.append(strong, " " + names[key][1]);
+    return p;
   }
 
-  function currentOpponentSettings() {
-    return {
-      mode: opponentForm.elements.opponentMode.value === "computer" ? "computer" : "human",
-      side: computerSideSelect.value === "w" ? "w" : "b",
-      moveTime: Number(computerLevelSelect.value) || 600,
-      engineId: computerEngineSelect.value || "auto"
-    };
-  }
-
-  function getBackendById(backendId) {
-    switch (backendId) {
-      case "classic-stockfish":
-        return stockfishComputer;
-      case "variant-search-prototype":
-        return variantSearchComputer;
-      case "variant-ml-hybrid":
-        return variantMlHybridComputer;
-      case "prototype-heuristic":
-        return heuristicVariantComputer;
-      default:
-        return null;
-    }
-  }
-
-  function backendSupportsRules(backend, rules) {
-    var info = getBackendInfo(backend);
-
-    return Boolean(info && typeof info.supportsRules === "function" && info.supportsRules(rules));
-  }
-
-  function getDefaultComputerBackendForRules(rules) {
-    if (engine.isClassicRules(rules) && stockfishComputer) {
-      return stockfishComputer;
-    }
-
-    if (variantSearchComputer) {
-      return variantSearchComputer;
-    }
-
-    if (heuristicVariantComputer) {
-      return heuristicVariantComputer;
-    }
-
-    return engine.isClassicRules(rules) ? stockfishComputer : null;
-  }
-
-  function getComputerBackendForRules(rules) {
-    var settings = currentOpponentSettings();
-    var requestedBackend = settings.engineId === "auto" ? null : getBackendById(settings.engineId);
-
-    if (requestedBackend) {
-      return backendSupportsRules(requestedBackend, rules) ? requestedBackend : null;
-    }
-
-    return getDefaultComputerBackendForRules(rules);
-  }
-
-  function getAnyComputerBackend() {
-    return stockfishComputer || variantSearchComputer || variantMlHybridComputer || heuristicVariantComputer;
-  }
-
-  function getSelectedComputerBackend() {
-    return getComputerBackendForRules(currentRulesFromForm());
-  }
-
-  function getActiveComputerBackend() {
-    if (!isComputerModeEnabled()) {
-      return null;
-    }
-
-    return getComputerBackendForRules(game.state.rules);
-  }
-
-  function getBackendInfo(backend) {
-    return backend ? backend.getInfo() : null;
-  }
-
-  function backendLabel(info) {
-    if (!info) {
-      return "Unavailable";
-    }
-
-    return info.label;
-  }
-
-  function engineSelectionSummary(rules) {
-    var settings = currentOpponentSettings();
-    var requestedBackend = getBackendById(settings.engineId);
-    var defaultBackend = getDefaultComputerBackendForRules(rules);
-
-    if (settings.engineId === "auto") {
-      return "Auto (" + backendLabel(getBackendInfo(defaultBackend)) + ")";
-    }
-
-    if (!requestedBackend) {
-      return "Unavailable";
-    }
-
-    return backendLabel(getBackendInfo(requestedBackend));
-  }
-
-  function engineGuidanceText(engineId) {
-    if (engineId === "prototype-heuristic") {
-      return "Heuristic Baseline is the weakest engine and mainly useful for quick experiments.";
-    }
-
-    if (engineId === "variant-ml-hybrid") {
-      return "Variant ML Hybrid blends a learned evaluator into the custom variant search. Think Time still matters because search remains in the loop.";
-    }
-
-    if (engineId === "classic-stockfish" || engineId === "variant-search-prototype") {
-      return "Think Time controls search budget. Higher values usually improve move quality.";
-    }
-
-    return "Auto uses Stockfish for classic chess and Variant Search for variants. Think Time affects the search engines.";
-  }
-
-  function getVariantMlLoadErrorMessage() {
-    if (window.location.protocol === "file:") {
-      return "Variant ML Hybrid needs the app served over http:// or https:// so the bundled model can load. Use make serve locally.";
-    }
-
-    return "Variant ML Hybrid could not load its bundled model.";
-  }
-
-  function loadVariantMlHybridEngine() {
-    if (!window.fetch ||
-      !window.ChessPlusComputer ||
-      !window.ChessPlusComputer.ModelVariantEngine) {
-      return Promise.resolve(null);
-    }
-
-    return window.fetch(VARIANT_ML_MODEL_URL).then(function onResponse(response) {
-      if (!response.ok) {
-        throw new Error("Variant ML model request failed with status " + response.status + ".");
-      }
-
-      return response.json();
-    }).then(function onModelLoaded(payload) {
-      variantMlHybridComputer = new window.ChessPlusComputer.ModelVariantEngine({
-        id: "variant-ml-hybrid",
-        label: payload.label || "Variant ML Hybrid",
-        valueModel: payload,
-        modelBlendWeight: 0.10,
-        supportsRules: function supportsRules(rules) {
-          return !engine.isClassicRules(rules);
-        }
-      });
-      clearBackendError(variantMlHybridComputer);
-      render();
-      return variantMlHybridComputer;
-    }).catch(function onModelError(error) {
-      computerUnavailableReasons["variant-ml-hybrid"] = getVariantMlLoadErrorMessage();
-
-      if (window.console && typeof window.console.error === "function") {
-        window.console.error(error);
-      }
-
-      render();
-      return null;
-    });
-  }
-
-  function showNewGameFeedback() {
-    if (newGameFeedbackTimeout) {
-      window.clearTimeout(newGameFeedbackTimeout);
-    }
-
-    newGameButton.textContent = "New Game Started";
-    newGameButton.classList.add("action-confirm");
-
-    if (statusCard) {
-      statusCard.classList.remove("reset-flash");
-      void statusCard.offsetWidth;
-      statusCard.classList.add("reset-flash");
-    }
-
-    if (boardPanel) {
-      boardPanel.classList.remove("reset-flash");
-      void boardPanel.offsetWidth;
-      boardPanel.classList.add("reset-flash");
-    }
-
-    newGameFeedbackTimeout = window.setTimeout(function resetNewGameFeedback() {
-      newGameButton.textContent = "Start New Game";
-      newGameButton.classList.remove("action-confirm");
-
-      if (statusCard) {
-        statusCard.classList.remove("reset-flash");
-      }
-
-      if (boardPanel) {
-        boardPanel.classList.remove("reset-flash");
-      }
-
-      newGameFeedbackTimeout = null;
-    }, 1100);
-  }
-
-  function getBackendError(backend) {
-    var info = getBackendInfo(backend);
-
-    return info ? computerUnavailableReasons[info.id] || null : null;
-  }
-
-  function clearComputerErrors() {
-    computerUnavailableReasons = {};
-  }
-
-  function clearBackendError(backend) {
-    var info = getBackendInfo(backend);
-
-    if (info && computerUnavailableReasons[info.id]) {
-      delete computerUnavailableReasons[info.id];
-    }
-  }
-
-  function buildAxisLabels() {
-    var topFiles = document.querySelector(".file-labels.top");
-    var bottomFiles = document.querySelector(".file-labels.bottom");
-    var leftRanks = document.querySelector(".rank-labels.left");
-    var rightRanks = document.querySelector(".rank-labels.right");
-    var fileMarkup = "";
-    var rankMarkup = "";
-    var fileIndex;
-    var rank;
-
-    for (fileIndex = 0; fileIndex < 8; fileIndex += 1) {
-      fileMarkup += "<span>" + engine.FILES[fileIndex] + "</span>";
-    }
-
-    for (rank = 8; rank >= 1; rank -= 1) {
-      rankMarkup += "<span>" + rank + "</span>";
-    }
-
-    topFiles.innerHTML = fileMarkup;
-    bottomFiles.innerHTML = fileMarkup;
-    leftRanks.innerHTML = rankMarkup;
-    rightRanks.innerHTML = rankMarkup;
-  }
-
-  function squareKey(x, y) {
-    return x + "," + y;
-  }
-
-  function clearSelection() {
-    selectedSquare = null;
-    legalMoves = [];
-  }
-
-  function legalMoveMap() {
-    var map = new Map();
-    var index;
-
-    for (index = 0; index < legalMoves.length; index += 1) {
-      map.set(squareKey(legalMoves[index].to.x, legalMoves[index].to.y), legalMoves[index]);
-    }
-
-    return map;
-  }
-
-  function renderStatus() {
-    var analysis = game.analysis;
-    var backendInfo = getBackendInfo(getActiveComputerBackend());
-    var turnName = game.state.turn === "w" ? "White" : "Black";
-
-    if (pendingPromotion) {
-      statusText.textContent = (pendingPromotion.color === "w" ? "White" : "Black") + " must choose a promotion piece.";
-    } else if (aiThinking) {
-      statusText.textContent = turnName + " " + (backendInfo ? backendInfo.label : "computer") + " is thinking.";
-    } else if (analysis.status === "checkmate") {
-      statusText.textContent = (analysis.winner === "w" ? "White" : "Black") + " wins by checkmate.";
-    } else if (analysis.status === "stalemate") {
-      statusText.textContent = "Stalemate.";
-    } else if (analysis.status === "invalid") {
-      statusText.textContent = analysis.reason;
-    } else if (analysis.inCheck) {
-      statusText.textContent = turnName + " to move, in check.";
-    } else {
-      statusText.textContent = turnName + " to move.";
-    }
-
-    variantSummary.textContent = opponentSummaryText() + "\n" + engine.rulesSummary(game.state.rules);
-    undoButton.disabled = !pendingPromotion && game.history.length === 0;
-  }
-
-  function isComputerModeEnabled() {
-    return currentOpponentSettings().mode === "computer";
-  }
-
-  function getComputerColor() {
-    return currentOpponentSettings().side;
-  }
-
-  function canUseComputerPlayer() {
-    var backend = getActiveComputerBackend();
-
-    return Boolean(backend) &&
-      !getBackendError(backend) &&
-      isComputerModeEnabled();
-  }
-
-  function opponentSummaryText() {
-    var settings = currentOpponentSettings();
-    var backend = getActiveComputerBackend();
-    var backendInfo = getBackendInfo(backend);
-
-    if (settings.mode !== "computer") {
-      return "Human vs Human";
-    }
-
-    if (!backend || getBackendError(backend)) {
-      return "Computer Unavailable";
-    }
-
-    return "Vs Computer (" +
-      (settings.side === "w" ? "White" : "Black") +
-      " • " + backendInfo.label +
-      ")";
-  }
-
-  function isComputerTurn() {
-    return canUseComputerPlayer() &&
-      !pendingPromotion &&
-      game.analysis.status === "active" &&
-      game.state.turn === getComputerColor();
-  }
-
-  function updateOpponentUI() {
-    var settings = currentOpponentSettings();
-    var selectedRules = currentRulesFromForm();
-    var activeBackend = getActiveComputerBackend();
-    var selectedBackend = getSelectedComputerBackend();
-    var activeInfo = getBackendInfo(activeBackend);
-    var selectedInfo = getBackendInfo(selectedBackend);
-    var controlsEnabled = Boolean(getAnyComputerBackend()) && settings.mode === "computer";
-    var selectedEngineLabel = engineSelectionSummary(selectedRules);
-    var stockfishOption = computerEngineSelect.querySelector('option[value="classic-stockfish"]');
-    var variantMlOption = computerEngineSelect.querySelector('option[value="variant-ml-hybrid"]');
-    var showComputerControls = settings.mode === "computer";
-
-    computerModeInput.disabled = !getAnyComputerBackend();
-    computerSideSelect.disabled = !controlsEnabled;
-    computerLevelSelect.disabled = !controlsEnabled;
-    computerEngineSelect.disabled = !controlsEnabled;
-    stockfishOption.disabled = !stockfishComputer || !engine.isClassicRules(selectedRules);
-    if (variantMlOption) {
-      variantMlOption.disabled = !variantMlHybridComputer || engine.isClassicRules(selectedRules);
-    }
-    computerModeCopy.textContent = "Engine: " + selectedEngineLabel;
-    computerModeCopy.hidden = !showComputerControls;
-    computerModeCopy.style.display = showComputerControls ? "" : "none";
-    computerOnlyControls.forEach(function toggleComputerOnlyControl(element) {
-      element.hidden = !showComputerControls;
-      element.style.display = showComputerControls ? "" : "none";
-    });
-
-    if (!getAnyComputerBackend()) {
-      computerDisclaimer.textContent = "Computer play is unavailable in this browser.";
-      return;
-    }
-
-    if (settings.mode !== "computer") {
-      computerDisclaimer.textContent = "Choose a side and start a new game.";
-      return;
-    }
-
-    if (!selectedBackend) {
-      computerDisclaimer.textContent = "The selected engine does not support this ruleset.";
-      return;
-    }
-
-    if (activeBackend && getBackendError(activeBackend)) {
-      computerDisclaimer.textContent = getBackendError(activeBackend);
-      return;
-    }
-
-    if (selectedBackend && getBackendError(selectedBackend)) {
-      computerDisclaimer.textContent = getBackendError(selectedBackend);
-      return;
-    }
-
-    if (aiThinking && activeInfo) {
-      computerDisclaimer.textContent = activeInfo.label + " is thinking.";
-      return;
-    }
-
-    if (game.analysis.status !== "active") {
-      computerDisclaimer.textContent = "Start a new game to play against " +
-        backendLabel(selectedInfo) + ".";
-      return;
-    }
-
-    if (!activeBackend) {
-      computerDisclaimer.textContent = "The current game does not support the selected engine. Start a new game or choose another engine.";
-      return;
-    }
-
-    computerDisclaimer.textContent = engineGuidanceText(settings.engineId);
-  }
-
-  function renderMoveLog() {
-    var markup = "";
-    var index;
-
-    if (game.moveHistory.length === 0) {
-      moveLog.innerHTML = "<li class=\"move-empty\">No moves yet.</li>";
-      return;
-    }
-
-    for (index = 0; index < game.moveHistory.length; index += 1) {
-      markup += "<li>" + game.moveHistory[index] + "</li>";
-    }
-
-    moveLog.innerHTML = markup;
-  }
-
-  function isPromotionMove(move) {
-    return move && move.piece && move.piece.type === "p" && (move.to.y === 0 || move.to.y === 7);
-  }
-
-  function hidePromotionChooser() {
-    pendingPromotion = null;
-
-    if (typeof promotionPanel.close === "function" && promotionPanel.open) {
-      promotionPanel.close();
-      return;
-    }
-
-    promotionPanel.hidden = true;
-  }
-
-  function closeEngineInfo() {
-    document.body.classList.remove("dialog-open");
-
-    if (typeof engineInfoModal.close === "function" && engineInfoModal.open) {
-      engineInfoModal.close();
-      return;
-    }
-
-    engineInfoModal.hidden = true;
-  }
-
-  function openEngineInfo() {
-    document.body.classList.add("dialog-open");
-
-    if (typeof engineInfoModal.showModal === "function") {
-      engineInfoModal.showModal();
-    } else {
-      engineInfoModal.hidden = false;
-    }
-
-    engineInfoCloseButton.focus();
-  }
-
-  function showPromotionChooser(move) {
-    pendingPromotion = {
-      from: { x: move.from.x, y: move.from.y },
-      to: { x: move.to.x, y: move.to.y },
-      color: move.piece.color
-    };
-    promotionText.textContent = "Choose a piece for the pawn on " + engine.coordToAlgebraic(move.to.x, move.to.y) + ".";
-
-    if (typeof promotionPanel.showModal === "function") {
-      promotionPanel.showModal();
-    } else {
-      promotionPanel.hidden = false;
-    }
-
-    if (promotionButtons.length > 0) {
-      promotionButtons[0].focus();
-    }
-  }
-
-  function renderBoard() {
-    var moveTargets = legalMoveMap();
-    var x;
-    var y;
-    var index;
-    var squareButton;
-    var piece;
-    var isLight;
-    var targetMove;
-    var pieceGlyph;
-    var pieceMarkup;
-    var classes;
-
-    if (squares.length === 0) {
-      for (y = 0; y < 8; y += 1) {
-        for (x = 0; x < 8; x += 1) {
-          squareButton = document.createElement("button");
-          squareButton.type = "button";
-          squareButton.className = "square";
-          squareButton.dataset.x = String(x);
-          squareButton.dataset.y = String(y);
-          squareButton.addEventListener("click", onSquareClick);
-          squares.push(squareButton);
-          boardElement.appendChild(squareButton);
-        }
+  function showRules(rules) {
+    const active = links.keys.filter(k => rules[k]);
+    $("rules").replaceChildren();
+    if (!active.length) $("rules").textContent = "Ordinary chess. The pawns only go forwards.";
+    if (active.length === 1) $("rules").append(ruleText(active[0]));
+    if (active.length > 1) {
+      for (const key of active) {
+        const tag = document.createElement("button");
+        tag.textContent = names[key][0];
+        tag.onclick = () => $("how").showModal();
+        $("rules").append(tag);
       }
     }
-
-    for (index = 0; index < squares.length; index += 1) {
-      x = Number(squares[index].dataset.x);
-      y = Number(squares[index].dataset.y);
-      piece = game.getPieceAt(x, y);
-      isLight = (x + y) % 2 === 0;
-      targetMove = moveTargets.get(squareKey(x, y));
-      pieceGlyph = piece ? engine.PIECE_GLYPHS[piece.color][piece.type] : "";
-      pieceMarkup = piece ? "<span class=\"piece " + (piece.color === "w" ? "white" : "black") + "\">" + pieceGlyph + "</span>" : "";
-      classes = ["square", isLight ? "light" : "dark"];
-
-      if (selectedSquare && selectedSquare.x === x && selectedSquare.y === y) {
-        classes.push("selected");
-      }
-
-      if (targetMove) {
-        classes.push(targetMove.capture ? "capture" : "legal");
-      }
-
-      if (lastMove) {
-        if (lastMove.from.x === x && lastMove.from.y === y) {
-          classes.push("last-from");
-        }
-
-        if (lastMove.to.x === x && lastMove.to.y === y) {
-          classes.push("last-to");
-        }
-      }
-
-      squares[index].className = classes.join(" ");
-      squares[index].innerHTML = pieceMarkup;
-      squares[index].setAttribute("aria-label", squareAriaLabel(x, y, piece, targetMove));
-    }
   }
 
-  function squareAriaLabel(x, y, piece, move) {
-    var label = engine.coordToAlgebraic(x, y);
-
-    if (piece) {
-      label += ", " + (piece.color === "w" ? "white " : "black ") + engine.PIECE_NAMES[piece.type];
-    }
-
-    if (move) {
-      label += move.capture ? ", capture" : ", legal move";
-    }
-
-    return label;
+  function status(title, description, style = "") {
+    $("status-text").textContent = title;
+    $("status-text").className = style;
+    $("detail").textContent = description;
   }
 
   function render() {
-    updateOpponentUI();
-    renderStatus();
-    renderMoveLog();
-    renderBoard();
+    const daily = mode === "daily";
+    const replay = mode === "replay";
+    $("daily").setAttribute("aria-pressed", daily);
+    $("play").setAttribute("aria-pressed", !daily);
+    $("play").textContent = daily && match ? (match.moves ? "Resume replay" : "Resume game") : "Play a game";
+    $("calendar").hidden = $("puzzle-actions").hidden = !daily;
+    $("match").hidden = $("game-options").hidden = daily;
+    $("game-actions").hidden = daily || replay;
+    $("replay-actions").hidden = !replay;
+    $("secondary").hidden = replay;
+    if (daily) renderPuzzle();
+    else renderGame();
   }
 
-  function cancelComputerTurn() {
-    aiRequestToken += 1;
-    aiThinking = false;
-
-    if (stockfishComputer) {
-      stockfishComputer.reset();
-    }
-
-    if (heuristicVariantComputer) {
-      heuristicVariantComputer.reset();
-    }
-
-    if (variantSearchComputer) {
-      variantSearchComputer.reset();
-    }
-
-    if (variantMlHybridComputer) {
-      variantMlHybridComputer.reset();
-    }
+  function openPuzzle(day, fromLink = false) {
+    const next = links.daily(puzzles, day);
+    const key = "chaos-chess.puzzle." + day;
+    const stats = read(key) || {attempts:0, hint:false, revealed:false, solved:false};
+    puzzle = {...next, stats, key};
+    if (!fromLink && (stats.solved || stats.revealed)) links.playMove(puzzle.game, puzzle.answer);
+    mode = "daily";
+    history.replaceState(null, "", day === links.today() ? url() : url("puzzle", day));
+    render();
   }
 
-  function getComputerFailureMessage(backend) {
-    var backendInfo = getBackendInfo(backend);
-
-    if (backendInfo &&
-      backendInfo.id === "classic-stockfish" &&
-      window.location.protocol === "file:") {
-      return "Stockfish needs the app to be served over http:// or https://. Use make serve to enable it locally.";
+  function attempt(move, reveal = false) {
+    const {game, answer, stats, key} = puzzle;
+    if (game.history.length) game.undo();
+    const uci = reveal ? answer : chess.moveToUci(move);
+    const result = links.playMove(game, uci);
+    if (!stats.solved && !stats.revealed) {
+      if (reveal) stats.revealed = true;
+      else {
+        stats.attempts++;
+        stats.solved = result.analysis.status === "checkmate";
+      }
+      save(key, stats);
     }
-
-    if (backendInfo) {
-      return backendInfo.label + " could not start. Start a new game to retry.";
-    }
-
-    return "Computer play could not start. Start a new game to retry.";
+    puzzle.shown = reveal;
+    render();
   }
 
-  function handleComputerFailure(backend, error) {
-    var backendInfo = getBackendInfo(backend);
-
-    if (window.console && typeof window.console.error === "function") {
-      window.console.error(error);
-    }
-
-    if (backendInfo) {
-      computerUnavailableReasons[backendInfo.id] = getComputerFailureMessage(backend);
-    }
-
-    aiThinking = false;
-
-    if (backend) {
-      backend.reset();
+  function explanation(move) {
+    const piece = chess.PIECE_NAMES[move.piece.type].toLowerCase();
+    const dest = square(move.to);
+    switch (puzzle.rule) {
+      case "friendlyFire": return "Your " + piece + " takes your own " + chess.PIECE_NAMES[move.capture.piece.type].toLowerCase() + " on " + dest + ". Black has no way out.";
+      case "wrapAround": return "The " + piece + " crosses the edge to reach " + dest + ". The check itself stays on the board.";
+      case "kamikaze": return "The " + piece + " and the piece on " + dest + " both disappear, opening a line to the king.";
+      case "doubleDirectionPawns": return "The pawn backs up to " + dest + " and puts the king in check.";
+      case "jumpPawns": return "The pawn moves two squares to " + dest + " in a single turn.";
     }
   }
 
-  function applyComputerMove(moveChoice) {
-    var result;
+  function renderPuzzle() {
+    const {game, day, stats, answer} = puzzle;
+    const played = game.uciHistory[0];
+    const won = game.analysis.status === "checkmate";
+    const date = new Date(day).toLocaleDateString("en-US", {month:"short",day:"numeric",timeZone:"UTC"});
+    const prefix = document.createElement("span");
+    prefix.className = "today";
+    prefix.textContent = day === links.today() ? "Today · " : "";
+    const year = document.createElement("span");
+    if (day.slice(0,4) === links.today().slice(0,4)) year.className = "year";
+    year.textContent = ", " + day.slice(0,4);
+    $("date").replaceChildren(prefix, date, year);
+    $("headline").textContent = "Mate in one";
+    showRules(game.state.rules);
+    if (won) {
+      const move = chess.getAllLegalMoves(game.history[0].state).find(m => chess.moveToUci(m) === answer);
+      const title = stats.revealed || puzzle.shown ? "Solution" : "Checkmate";
+      status(title + " · " + answer.slice(0,2) + (move.capture ? " × " : " → ") + answer.slice(2), explanation(move), "success");
+    } else if (played) {
+      const reply = game.analysis.legalMoves[0];
+      if (!reply) status("Stalemate", "Black can’t move, but the king isn’t in check.");
+      else status("Black can still move", "For instance, " + square(reply.from) + " to " + square(reply.to) + ".");
+    } else if (puzzle.hint) {
+      status("White to move", "Try the " + chess.PIECE_NAMES[game.getPieceAt(...coordPair(answer)).type].toLowerCase() + " on " + answer.slice(0,2) + ".", "w");
+    } else status("White to move", "Which move puts Black in checkmate?", "w");
+    $("hint").querySelector("span").textContent = won ? "Next puzzle" : played ? "Try again" : puzzle.hint ? "Hide hint" : "Hint";
+    $("hint").querySelector("svg").toggleAttribute("hidden", !!played);
+    $("solution").textContent = won ? "Reset" : "Show solution";
+    $("share-puzzle").setAttribute("aria-label", stats.solved ? "Share result" : "Share puzzle");
+    $("action").disabled = false;
+    $("action").querySelector("span").textContent = "Play with this rule";
+    $("secondary").textContent = day === links.today() ? "Choose your own rules" : "Back to today’s puzzle";
+    ChessBoard.update({game, locked:!!played, highlight:puzzle.hint && !played ? answer.slice(0,2) : "", onMove:attempt});
+  }
 
-    if (!moveChoice || !moveChoice.from || !moveChoice.to) {
-      throw new Error("Computer backend returned an invalid move.");
+  function coordPair(uci) {
+    const {x,y} = chess.algebraicToCoord(uci.slice(0,2));
+    return [x,y];
+  }
+
+  $("hint").onclick = () => {
+    if (puzzle.game.analysis.status === "checkmate") return changeDay(1);
+    if (puzzle.game.undo()) puzzle.hint = false;
+    else {
+      puzzle.hint = !puzzle.hint;
+      if (!puzzle.stats.solved && !puzzle.stats.revealed) {
+        puzzle.stats.hint = true;
+        save(puzzle.key, puzzle.stats);
+      }
     }
+    render();
+  };
+  $("solution").onclick = () => {
+    if (puzzle.game.analysis.status !== "checkmate") return attempt(null, true);
+    puzzle.game.undo();
+    puzzle.hint = false;
+    render();
+  };
+  function changeDay(delta) { openPuzzle(links.shiftDate(puzzle.day,delta)); }
+  $("previous").onclick = () => changeDay(-1);
+  $("next").onclick = () => changeDay(1);
+  $("daily").onclick = () => openPuzzle(links.today());
 
-    result = game.move(
-      moveChoice.from.x,
-      moveChoice.from.y,
-      moveChoice.to.x,
-      moveChoice.to.y,
-      moveChoice.promotion
-    );
+  function defaultEngine(rules) {
+    return chess.isClassicRules(rules) ? "classic-stockfish" : "variant-ml-hybrid";
+  }
 
-    if (!result.ok) {
-      throw new Error("Computer backend returned an illegal move.");
-    }
-
-    lastMove = {
-      from: result.move.from,
-      to: result.move.to
+  function start(game, settings = {}, replay = false) {
+    Opponent.stop();
+    const {rules} = game.state;
+    const side = settings.side || game.state.turn;
+    const engine = settings.engine || "auto";
+    match = {
+      game, side, flipped:side === "b", engine, time:settings.time || 600,
+      computer:settings.opponent !== "human",
+      backend:engine === "auto" ? defaultEngine(rules) : engine,
+      moves: replay ? game.getUciMoves() : null
     };
-    clearSelection();
-    render();
+    if (replay) {
+      match.game = new chess.ChessGame(rules);
+      match.side = "w";
+      match.flipped = false;
+    }
+    enterGame();
   }
 
-  function maybeRunComputerTurn() {
-    var backend = getActiveComputerBackend();
-    var requestToken;
+  function enterGame() {
+    mode = match.moves ? "replay" : "play";
+    const encoded = match.moves ? [links.maskFor(match.game.state.rules), ...match.moves].join(".") : links.encodeGame(match.game);
+    history.replaceState(null,"",url(mode,encoded));
+    render();
+    computerTurn();
+  }
 
-    if (!backend || !isComputerTurn() || aiThinking) {
+  function computerToMove() {
+    return match.computer && !match.moves && match.game.analysis.status === "active" && match.game.state.turn !== match.side;
+  }
+
+  async function computerTurn() {
+    if (!computerToMove() || match.busy || match.failure) return;
+    match.busy = true;
+    render();
+    try {
+      const result = await Opponent.request(match.game, match.backend, match.time);
+      if (!result) return;
+      match.busy = false;
+      if (result.fallback) {
+        match.backend = "variant-search-prototype";
+        match.fallback = true;
+      }
+      const {from,to,promotion} = result.move;
+      if (!match.game.move(from.x,from.y,to.x,to.y,promotion).ok) throw new Error("Illegal reply");
+    } catch {
+      match.busy = false;
+      match.failure = true;
+    }
+    if (mode === "play") render();
+  }
+
+  function humanMove(move, promotion) {
+    if (move.promotion && !promotion) {
+      pending = move;
+      for (const button of $("promotion-options").children) {
+        button.replaceChildren(ChessBoard.pieceIcon(button.dataset.piece,move.piece.color),chess.PIECE_NAMES[button.dataset.piece]);
+      }
+      $("promotion-panel").showModal();
       return;
     }
-
-    clearBackendError(backend);
-    requestToken = aiRequestToken + 1;
-    aiRequestToken = requestToken;
-    aiThinking = true;
+    const result = match.game.move(move.from.x,move.from.y,move.to.x,move.to.y,promotion);
+    if (!result.ok) return;
     render();
+    computerTurn();
+  }
 
-    backend.requestMove(game, {
-      moveTime: currentOpponentSettings().moveTime
-    }).then(function onBestMove(bestMove) {
-      if (requestToken !== aiRequestToken) {
-        return;
-      }
+  function renderGame() {
+    const {game, backend, moves, flipped, failure, computer, side} = match;
+    const {turn, rules} = game.state;
+    const {status:state, winner, inCheck} = game.analysis;
+    const count = game.history.length;
+    const last = game.moveHistory.at(-1);
+    const finished = state !== "active";
+    if (!moves && !computerToMove() && count <= 512) {
+      history.replaceState(null, "", url("play", links.encodeGame(game)));
+    }
+    $("match").textContent = moves ? "Game replay" : computer ? engineName[backend] + " · You play " + color(side) : "Two players · Same board";
+    $("headline").textContent = moves ? "Move " + count + " of " + moves.length : chess.isClassicRules(rules) ? "Classic chess" : "Your game";
+    showRules(rules);
+    $("recovery").hidden = !failure;
+    $("undo-button").disabled = count === 0 || (computer && side === "b" && count === 1);
+    if (failure) status("The computer couldn’t move", "Try again or finish the game with a friend.");
+    else if (finished) status(winner ? color(winner) + " wins" : "Stalemate", winner ? "Checkmate. " + last : "No legal moves left.", "success");
+    else {
+      const title = match.busy ? color(turn) + " is thinking…" : color(turn) + " to move" + (inCheck ? " · Check" : "");
+      status(title, match.fallback ? "Model unavailable. Using Variant Search." : last ? "Last move · " + last : "Pick a piece, then a square.",turn);
+    }
+    $("move-log").replaceChildren();
+    for (const text of game.moveHistory) {
+      const item = document.createElement("li");
+      item.textContent = text;
+      $("move-log").append(item);
+    }
+    $("move-log").parentElement.hidden = !count;
+    $("move-log").scrollTop = $("move-log").scrollHeight;
+    $("action").querySelector("span").textContent = moves ? "Play from here" : "New game";
+    $("action").disabled = !!moves && finished;
+    $("secondary").textContent = "Shuffle rules";
+    if (moves) {
+      $("timeline").max = moves.length;
+      $("timeline").value = count;
+      $("back").disabled = !count;
+      $("forward").disabled = count === moves.length;
+    }
+    ChessBoard.update({game, flipped, locked:!!moves || finished || computerToMove(), onMove:humanMove});
+  }
 
-      aiThinking = false;
+  function seek(position) {
+    const {game, moves} = match;
+    while (game.history.length > position) game.undo();
+    while (game.history.length < position) links.playMove(game,moves[game.history.length]);
+    render();
+  }
+  $("timeline").oninput = event => seek(Number(event.target.value));
+  $("back").onclick = () => seek(match.game.history.length-1);
+  $("forward").onclick = () => seek(match.game.history.length+1);
+  $("undo-button").onclick = () => {
+    Opponent.stop();
+    match.failure = match.busy = false;
+    match.game.undo();
+    if (computerToMove()) match.game.undo();
+    render();
+    computerTurn();
+  };
+  $("retry").onclick = () => { match.failure = false; computerTurn(); };
+  $("local").onclick = () => { match.failure = match.computer = false; render(); };
+  $("flip").onclick = () => { match.flipped = !match.flipped; render(); };
+  $("play").onclick = () => {
+    if (mode === "play" || mode === "replay") return openSettings();
+    if (match) return enterGame();
+    start(new chess.ChessGame(read(rulesKey) || {friendlyFire:true}));
+  };
 
-      if (!bestMove) {
-        render();
-        return;
-      }
+  function draftRules() {
+    return Object.fromEntries(links.keys.map(k => [k, $(k).checked]));
+  }
+  function setDraft(rules) {
+    for (const key of links.keys) $(key).checked = !!rules[key];
+    updateDraft();
+  }
+  function updateDraft() {
+    const rules = draftRules();
+    const human = $("opponent").value === "human";
+    $("side-field").hidden = $("engines").hidden = human;
+    for (const option of $("engine").options) {
+      option.disabled = (option.value === "classic-stockfish" && !chess.isClassicRules(rules)) ||
+        (option.value === "variant-ml-hybrid" && chess.isClassicRules(rules));
+    }
+    if ($("engine").selectedOptions[0]?.disabled) $("engine").value = "auto";
+    $("time").disabled = $("engine").value === "prototype-heuristic";
+    $("apply").hidden = mode !== "play" || match.game.analysis.status !== "active" ||
+      !match.game.history.length || links.maskFor(match.game.state.rules) !== links.maskFor(rules);
+    $("engine-note").textContent = human ? "Take turns on this board." :
+      $("engine").value === "auto" ? "Auto will use " + engineName[defaultEngine(rules)] + "." : "";
+  }
+  function openSettings() {
+    $("side").value = match?.side || "w";
+    $("opponent").value = match?.computer === false ? "human" : "computer";
+    $("engine").value = match?.engine || "auto";
+    $("time").value = match?.time || 600;
+    setDraft(mode === "daily" ? puzzle.game.state.rules : match.game.state.rules);
+    $("settings").showModal();
+  }
 
-      applyComputerMove(bestMove);
-    }).catch(function onComputerError(error) {
-      if (requestToken !== aiRequestToken) {
-        return;
-      }
-
-      handleComputerFailure(backend, error);
-      render();
+  for (const key of links.keys) {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.id = input.name = key;
+    label.append(input, names[key][0]);
+    $("variants").append(label);
+    $("rule-guide").append(ruleText(key));
+  }
+  for (const type of ["q","r","b","n"]) {
+    const button = document.createElement("button");
+    button.dataset.piece = type;
+    button.onclick = () => {
+      $("promotion-panel").close();
+      humanMove(pending,type);
+    };
+    $("promotion-options").append(button);
+  }
+  $("promotion-panel").onclose = () => { pending = null; };
+  $("new-game").onchange = updateDraft;
+  $("random").onclick = () => setDraft(links.randomRules(draftRules()));
+  $("classic").onclick = () => setDraft(chess.DEFAULT_RULES);
+  $("apply").onclick = () => applySettings(true);
+  $("new-game").onsubmit = event => {
+    event.preventDefault();
+    applySettings(false);
+  };
+  function applySettings(resume) {
+    const rules = draftRules();
+    save(rulesKey,rules);
+    $("settings").close();
+    start(resume ? match.game : new chess.ChessGame(rules), {opponent:$("opponent").value,side:$("side").value,
+      time:Number($("time").value),engine:$("engine").value});
+  }
+  $("action").onclick = () => {
+    if (mode === "daily" && match?.game.history.length && match.game.analysis.status === "active") openSettings();
+    else if (mode === "daily") start(new chess.ChessGame(puzzle.game.state.rules));
+    else if (mode === "replay") start(match.game);
+    else openSettings();
+  };
+  $("secondary").onclick = () => {
+    if (mode === "daily" && puzzle.day !== links.today()) return openPuzzle(links.today());
+    openSettings();
+    if (mode === "play") setDraft(links.randomRules(draftRules()));
+  };
+  $("help").onclick = () => $("how").showModal();
+  $("about").onclick = () => $("info").showModal();
+  $("custom").onclick = () => { $("how").close(); openSettings(); };
+  for (const button of document.querySelectorAll(".close")) {
+    button.onclick = () => button.closest("dialog").close();
+  }
+  for (const dialog of document.querySelectorAll("dialog")) {
+    dialog.addEventListener("click", event => {
+      if (event.target !== dialog) return;
+      const area = dialog.getBoundingClientRect();
+      if (event.clientX < area.left || event.clientX > area.right || event.clientY < area.top || event.clientY > area.bottom) dialog.close();
     });
   }
 
-  function onSquareClick(event) {
-    var target = event.currentTarget;
-    var x = Number(target.dataset.x);
-    var y = Number(target.dataset.y);
-    var piece = game.getPieceAt(x, y);
-    var moveIndex;
-    var chosenMove = null;
-    var result;
-
-    if (pendingPromotion) {
-      return;
-    }
-
-    if (aiThinking || isComputerTurn()) {
-      return;
-    }
-
-    if (game.analysis.status !== "active") {
-      return;
-    }
-
-    if (selectedSquare) {
-      for (moveIndex = 0; moveIndex < legalMoves.length; moveIndex += 1) {
-        if (legalMoves[moveIndex].to.x === x && legalMoves[moveIndex].to.y === y) {
-          chosenMove = legalMoves[moveIndex];
-          break;
-        }
-      }
-
-      if (chosenMove) {
-        if (isPromotionMove(chosenMove)) {
-          clearSelection();
-          showPromotionChooser(chosenMove);
-          render();
-          return;
-        }
-
-        result = game.move(selectedSquare.x, selectedSquare.y, x, y);
-
-        if (result.ok) {
-          lastMove = {
-            from: result.move.from,
-            to: result.move.to
-          };
-          clearSelection();
-          render();
-          maybeRunComputerTurn();
-          return;
-        }
-      }
-    }
-
-    if (piece && piece.color === game.state.turn) {
-      selectedSquare = { x: x, y: y };
-      legalMoves = game.getLegalMovesFrom(x, y);
-    } else {
-      clearSelection();
-    }
-
-    renderBoard();
-  }
-
-  function startNewGame() {
-    var rules = currentRulesFromForm();
-
-    cancelComputerTurn();
-    clearComputerErrors();
-    saveRules(rules);
-    game.setRulesAndReset(rules);
-    hidePromotionChooser();
-    clearSelection();
-    lastMove = null;
-    showNewGameFeedback();
-    render();
-    maybeRunComputerTurn();
-  }
-
-  function commitPromotionChoice(pieceType) {
-    var result;
-
-    if (!pendingPromotion) {
-      return;
-    }
-
-    result = game.move(
-      pendingPromotion.from.x,
-      pendingPromotion.from.y,
-      pendingPromotion.to.x,
-      pendingPromotion.to.y,
-      pieceType
-    );
-
-    if (result.ok) {
-      lastMove = {
-        from: result.move.from,
-        to: result.move.to
+  function share(title, choices) {
+    $("share-title").textContent = title;
+    $("share-options").replaceChildren();
+    $("share-options").hidden = choices.length === 1;
+    $("send").hidden = !navigator.share;
+    for (const item of choices) {
+      const button = document.createElement("button");
+      button.textContent = item.name;
+      button.onclick = () => {
+        shared = item;
+        for (const other of $("share-options").children) other.setAttribute("aria-pressed", other === button);
+        $("share-description").textContent = item.description;
+        $("share-link").value = [item.text, item.url].filter(Boolean).join("\n");
+        $("copy").querySelector("span").textContent = item.text ? "Copy result" : "Copy link";
+        $("copy-status").textContent = "";
       };
-      hidePromotionChooser();
-      clearSelection();
-      render();
-      maybeRunComputerTurn();
+      $("share-options").append(button);
     }
+    $("share-options").firstChild.click();
+    $("sharing").showModal();
   }
-
-  function cancelPromotion() {
-    hidePromotionChooser();
-    clearSelection();
-    render();
-  }
-
-  function undoMove() {
-    var shouldUndoComputerReply;
-
-    if (pendingPromotion) {
-      cancelPromotion();
+  $("share-puzzle").onclick = () => {
+    const {day, stats, rule} = puzzle;
+    const link = url("puzzle",day);
+    const choices = [{name:"Puzzle", description:"The link opens the original position, without the solution.",url:link}];
+    if (stats.solved) {
+      const tries = stats.attempts === 1 ? "on my first try" : "in " + stats.attempts + " tries";
+      choices.unshift({name:"Result",description:"Your friend gets the same puzzle, without the answer.",url:link,
+        text:"Chaos Chess · " + day + " · " + names[rule][0] + "\nMate in one, " + tries + (stats.hint ? " (with a hint)." : ".")});
+    }
+    share("Share puzzle",choices);
+  };
+  $("share-game").onclick = () => {
+    const {game} = match;
+    if (game.history.length > 512) {
+      $("notice-title").textContent = "Game too long to share";
+      $("error").textContent = "Links support up to 256 moves per player.";
+      $("notice").showModal();
       return;
     }
+    const encoded = links.encodeGame(game);
+    const choices = [];
+    if (game.analysis.status === "active") choices.push({name:"Challenge",description:"Your friend plays " + color(game.state.turn) + " against the computer from this position.",url:url("play",encoded)});
+    if (game.history.length) choices.push({name:"Replay",description:"Step through the game from the first move.",url:url("replay",encoded)});
+    share("Share game",choices);
+  };
+  $("copy").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText($("share-link").value);
+      $("copy-status").textContent = "Copied.";
+    } catch {
+      $("share-link").focus();
+      $("share-link").select();
+      $("copy-status").textContent = "Select and copy the text above.";
+    }
+  };
+  $("send").onclick = async () => {
+    try { await navigator.share({title:"Chaos Chess",text:shared.text,url:shared.url}); }
+    catch (error) { if (error.name !== "AbortError") $("copy-status").textContent = "Try copying the link instead."; }
+  };
 
-    cancelComputerTurn();
-
-    if (game.undo()) {
-      shouldUndoComputerReply = canUseComputerPlayer() && game.state.turn === getComputerColor();
-
-      if (shouldUndoComputerReply) {
-        game.undo();
-      }
-
-      clearSelection();
-      lastMove = null;
-      render();
-      maybeRunComputerTurn();
+  async function init() {
+    puzzles = await fetch("./assets/puzzles.json").then(response => response.json());
+    try {
+      if (params.has("replay") || params.has("play")) {
+        const replay = params.has("replay");
+        const game = links.decodeGame(params.get(replay ? "replay" : "play"));
+        start(game,{},replay);
+      } else openPuzzle(params.get("puzzle") || links.today(), params.has("puzzle"));
+    } catch (error) {
+      openPuzzle(links.today());
+      $("error").textContent = error.message;
+      $("notice").showModal();
     }
   }
-
-  function onPromotionDialogCancel(event) {
-    if (pendingPromotion) {
-      event.preventDefault();
-      cancelPromotion();
-    }
-  }
-
-  function onPromotionDialogClick(event) {
-    if (event.target === promotionPanel && pendingPromotion) {
-      cancelPromotion();
-    }
-  }
-
-  function onEngineInfoDialogClick(event) {
-    if (event.target === engineInfoModal) {
-      closeEngineInfo();
-    }
-  }
-
-  function onEngineInfoDialogCancel() {
-    closeEngineInfo();
-  }
-
-  function onVariantFormChange() {
-    saveRules(currentRulesFromForm());
-
-    if (!getSelectedComputerBackend() && currentOpponentSettings().engineId !== "auto") {
-      computerEngineSelect.value = "auto";
-    }
-
-    render();
-  }
-
-  function onOpponentFormChange() {
-    clearSelection();
-    cancelComputerTurn();
-    clearComputerErrors();
-    render();
-    maybeRunComputerTurn();
-  }
-
-  function initializeVariantSettings() {
-    var savedRules = loadSavedRules();
-
-    applyRulesToForm(savedRules);
-    game.setRulesAndReset(savedRules);
-  }
-
-  newGameButton.addEventListener("click", startNewGame);
-  undoButton.addEventListener("click", undoMove);
-  opponentForm.addEventListener("change", onOpponentFormChange);
-  variantForm.addEventListener("change", onVariantFormChange);
-  engineInfoButton.addEventListener("click", openEngineInfo);
-  engineInfoCloseButton.addEventListener("click", closeEngineInfo);
-  promotionCancelButton.addEventListener("click", cancelPromotion);
-  promotionButtons.forEach(function bindPromotionButton(button) {
-    button.addEventListener("click", function onPromotionButtonClick() {
-      commitPromotionChoice(button.dataset.piece);
-    });
-  });
-  promotionPanel.addEventListener("cancel", onPromotionDialogCancel);
-  promotionPanel.addEventListener("click", onPromotionDialogClick);
-  engineInfoModal.addEventListener("cancel", onEngineInfoDialogCancel);
-  engineInfoModal.addEventListener("click", onEngineInfoDialogClick);
-
-  buildAxisLabels();
-  initializeVariantSettings();
-  render();
-  loadVariantMlHybridEngine();
+  // A slow puzzle download shouldn't leave half-initialized controls clickable.
+  const controls = document.querySelectorAll("header, main, footer");
+  controls.forEach(el => { el.inert = true; });
+  init().catch(() => {
+    $("daily").disabled = true;
+    start(new chess.ChessGame({friendlyFire:true}),{opponent:"human"});
+    $("error").textContent = "Couldn’t load the puzzles. You can still play a local game.";
+    $("notice").showModal();
+  }).finally(() => controls.forEach(el => { el.inert = false; }));
 }());

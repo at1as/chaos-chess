@@ -89,6 +89,7 @@ function runBenchmarkSuite(config) {
     whiteWins: 0,
     blackWins: 0,
     draws: 0,
+    unfinished: 0,
     totalPlies: 0,
     byStatus: {},
     gameSummaries: []
@@ -116,8 +117,10 @@ function runBenchmarkSuite(config) {
       summary.whiteWins += 1;
     } else if (result.summary.winner === "b") {
       summary.blackWins += 1;
-    } else {
+    } else if (result.summary.status === "stalemate") {
       summary.draws += 1;
+    } else {
+      summary.unfinished += 1;
     }
   }
 
@@ -182,6 +185,7 @@ function main(argv) {
     `White wins: ${summary.whiteWins}`,
     `Black wins: ${summary.blackWins}`,
     `Draws: ${summary.draws}`,
+    `Unfinished: ${summary.unfinished}`,
     `Average plies: ${summary.averagePlies.toFixed(1)}`,
     outputPath ? `Saved JSON summary to ${outputPath}` : null
   ].filter(Boolean).join("\n") + "\n");

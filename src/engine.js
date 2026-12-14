@@ -129,7 +129,7 @@
     var file = FILES.indexOf(square[0].toLowerCase());
     var rank = Number(square[1]);
 
-    if (file === -1 || rank < 1 || rank > 8) {
+    if (file === -1 || !Number.isInteger(rank) || rank < 1 || rank > 8) {
       return null;
     }
 
@@ -639,7 +639,7 @@
           move.isFriendlyCapture = target.color === piece.color;
           move.crossesWrap = fileStep.wrapped;
 
-          if (targetY === getPromotionRank(piece.color)) {
+          if (!state.rules.kamikaze && targetY === getPromotionRank(piece.color)) {
             move.promotion = "q";
           }
 
@@ -661,7 +661,7 @@
           };
           move.crossesWrap = fileStep.wrapped;
 
-          if (targetY === getPromotionRank(piece.color)) {
+          if (!state.rules.kamikaze && targetY === getPromotionRank(piece.color)) {
             move.promotion = "q";
           }
 
@@ -1133,19 +1133,12 @@
       }
     }
 
-    if (!move) {
+    if (!move || (promotionChoice && (!move.promotion || !["q", "r", "b", "n"].includes(promotionChoice)))) {
       return { ok: false, error: "Illegal move." };
     }
 
     snapshot = {
       state: cloneState(this.state),
-      analysis: {
-        turn: this.analysis.turn,
-        status: this.analysis.status,
-        winner: this.analysis.winner,
-        inCheck: this.analysis.inCheck,
-        reason: this.analysis.reason
-      },
       moveHistory: this.moveHistory.slice(),
       uciHistory: this.uciHistory.slice()
     };
@@ -1156,7 +1149,7 @@
     this.state = applyMove(this.state, move, promotionChoice);
     this.moveHistory.push(notation);
     this.uciHistory.push(uci);
-    this.analysis = analyzeState(this.state, promotionChoice);
+    this.analysis = analyzeState(this.state);
 
     return {
       ok: true,
@@ -1175,7 +1168,7 @@
     }
 
     this.state = snapshot.state;
-    this.analysis = snapshot.analysis;
+    this.analysis = analyzeState(this.state);
     this.moveHistory = snapshot.moveHistory;
     this.uciHistory = snapshot.uciHistory || [];
     return true;

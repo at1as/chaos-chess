@@ -70,15 +70,6 @@
     };
   }
 
-  function isPromotionMove(move) {
-    return Boolean(
-      move &&
-      move.piece &&
-      move.piece.type === "p" &&
-      (move.to.y === 0 || move.to.y === 7)
-    );
-  }
-
   function expandMoveCandidates(state) {
     var legalMoves = engine.getAllLegalMoves(state);
     var candidates = [];
@@ -86,7 +77,7 @@
     var promotionIndex;
 
     for (moveIndex = 0; moveIndex < legalMoves.length; moveIndex += 1) {
-      if (isPromotionMove(legalMoves[moveIndex])) {
+      if (legalMoves[moveIndex].promotion) {
         for (promotionIndex = 0; promotionIndex < PROMOTION_CHOICES.length; promotionIndex += 1) {
           candidates.push({
             move: legalMoves[moveIndex],

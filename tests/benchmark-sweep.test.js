@@ -22,6 +22,7 @@ test("aggregateColorBalancedPair reports candidate-perspective totals", () => {
     wins: 3,
     losses: 1,
     draws: 2,
+    unfinished: 0,
     score: (3 + 1) / 6
   });
   assert.deepEqual(aggregate.candidateBlack, {
@@ -29,6 +30,7 @@ test("aggregateColorBalancedPair reports candidate-perspective totals", () => {
     wins: 1,
     losses: 2,
     draws: 3,
+    unfinished: 0,
     score: (1 + 1.5) / 6
   });
   assert.equal(aggregate.totalGames, 12);
@@ -42,4 +44,18 @@ test("aggregateColorBalancedPair reports candidate-perspective totals", () => {
 test("parseSeedList trims empty items and falls back to defaults", () => {
   assert.deepEqual(sweep.parseSeedList(" alpha, beta ,, gamma "), ["alpha", "beta", "gamma"]);
   assert.deepEqual(sweep.parseSeedList(""), ["sweep-1", "sweep-2", "sweep-3"]);
+});
+
+test("cap-limited games are counted separately from actual draws", () => {
+  const run = sweep.runColorBalancedSweep({
+    candidateBot:"heuristic",referenceBot:"heuristic",gamesPerSeed:1,
+    maxPlies:1,moveTime:50,rulesSpec:"classic",seeds:"check"
+  });
+  assert.equal(run.totals.draws,0);
+  assert.equal(run.totals.unfinished,2);
+  assert.equal(run.perSeed[0].aggregate.candidateWhite.unfinished,1);
+  assert.equal(run.perSeed[0].aggregate.candidateBlack.unfinished,1);
+  assert.equal(run.totals.score,0.5);
+  assert.equal(run.totals.candidateWhiteScore,0.5);
+  assert.equal(run.totals.candidateBlackScore,0.5);
 });
