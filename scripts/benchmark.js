@@ -89,6 +89,7 @@ function runBenchmarkSuite(config) {
     whiteWins: 0,
     blackWins: 0,
     draws: 0,
+    bareKings: 0,
     unfinished: 0,
     repetitions: 0,
     moveLimits: 0,
@@ -119,8 +120,9 @@ function runBenchmarkSuite(config) {
       summary.whiteWins += 1;
     } else if (result.summary.winner === "b") {
       summary.blackWins += 1;
-    } else if (result.summary.status === "stalemate") {
+    } else if (["stalemate", "bareKings"].includes(result.summary.status)) {
       summary.draws += 1;
+      if (result.summary.status === "bareKings") summary.bareKings++;
     } else {
       summary.unfinished += 1;
       if (result.summary.status === "repetition") summary.repetitions++;
@@ -188,7 +190,7 @@ function main(argv) {
     `Seed: ${summary.seed}`,
     `White wins: ${summary.whiteWins}`,
     `Black wins: ${summary.blackWins}`,
-    `Stalemates: ${summary.draws}`,
+    `Draws: ${summary.draws} (${summary.draws - summary.bareKings} stalemates, ${summary.bareKings} bare kings)`,
     `Unfinished: ${summary.unfinished} (${summary.repetitions} repetitions, ${summary.moveLimits} move limits)`,
     `Average plies: ${summary.averagePlies.toFixed(1)}`,
     outputPath ? `Saved JSON summary to ${outputPath}` : null

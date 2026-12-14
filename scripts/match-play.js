@@ -4,10 +4,10 @@ const {performance} = require("node:perf_hooks");
 const {ChessGame} = require("../src/engine.js");
 const {simpleMoveToUci} = require("./ai-common.js");
 const {playMove, encodeGame} = require("../src/challenges.js");
-const {chooseHeuristicMove, expandMoveCandidates, repetitionKey, searchPosition} = require("../src/computer-engines.js");
+const {bareKings, chooseHeuristicMove, expandMoveCandidates, repetitionKey, searchPosition} = require("../src/computer-engines.js");
 
-// Only checkmate and stalemate end a game under the site's rules. A threefold
-// repetition is a benchmark stop, just like reaching the ply limit.
+// Bare kings are a benchmark draw. Threefold repetition and the ply limit
+// are unscored stops. The older pilots predate the bare kings rule.
 function completedScore(wins, losses, draws) {
   const finished = wins + losses + draws;
   return finished ? (wins + 0.5 * draws) / finished : null;
@@ -17,11 +17,12 @@ function positionKey({state, analysis}) {
   return repetitionKey(state, analysis);
 }
 
-function matchStatus(game, visits, maxPlies) {
+function matchStatus(game, visits, maxPlies, bareKingsDraw = true) {
   if (game.analysis.status !== "active") {
     if (!["checkmate", "stalemate"].includes(game.analysis.status)) throw new Error("Invalid match position");
     return game.analysis.status;
   }
+  if (bareKingsDraw && bareKings(game.state)) return "bareKings";
   const key = positionKey(game);
   const count = (visits.get(key) || 0) + 1;
   visits.set(key, count);
@@ -49,11 +50,13 @@ function playMatch(config) {
   const visits = new Map();
   const opening = config.opening || [];
   const moves = [];
-  let status = matchStatus(game, visits, config.maxPlies);
+  const bareKingsDraw = config.bareKingsDraw !== false;
+  const currentStatus = () => matchStatus(game, visits, config.maxPlies, bareKingsDraw);
+  let status = currentStatus();
   for (const uci of opening) {
     if (status !== "active") throw new Error("Opening extends past the end of the game");
     playMove(game, uci);
-    status = matchStatus(game, visits, config.maxPlies);
+    status = currentStatus();
   }
   while (status === "active") {
     const turn = game.state.turn;
@@ -61,6 +64,7 @@ function playMatch(config) {
     const options = {
       ...(white ? config.whiteOptions : config.blackOptions),
       positionCounts: config.repetitionAware ? visits : undefined,
+      bareKingsDraw,
       moveTime: config.moveTime, maxDepth: config.maxDepth, randomFn: config.randomFn
     };
     const start = performance.now();
@@ -70,7 +74,7 @@ function playMatch(config) {
     const uci = simpleMoveToUci(choice.move);
     playMove(game, uci);
     moves.push({turn, uci, depth: choice.depth, nodes: choice.nodes, fallback: choice.fallback, ms});
-    status = matchStatus(game, visits, config.maxPlies);
+    status = currentStatus();
   }
   const plies = game.history.length;
   return {

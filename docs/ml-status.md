@@ -48,7 +48,7 @@ I don’t know. I played the hybrid against the same search engine with the netw
 | ---: | ---: | ---: | ---: |
 | 5 | 2 | 0 | 69 |
 
-I’d originally counted the unfinished games as draws. The [old results](experiment-log.md#a-correction-to-the-may-results) are still in the log. The [sweep script](../scripts/benchmark-sweep.js) now scores only games that end in checkmate or stalemate. It lists repetitions and games that hit the move limit separately.
+I’d originally counted the unfinished games as draws. The [old results](experiment-log.md#a-correction-to-the-may-results) are still in the log. The [sweep script](../scripts/benchmark-sweep.js) now scores checkmates, stalemates and draws with just the two kings left. It lists repetitions and games that hit the move limit separately.
 
 ## What went into the browser model?
 

@@ -73,3 +73,15 @@ test("the scores exclude repetitions and capped games for each colour and in tot
   assert.equal(aggregate.repetitions, 1);
   assert.equal(aggregate.moveLimits, 3);
 });
+
+test("a bare kings draw and a stalemate each earn half a point", () => {
+  const aggregate = sweep.aggregateColorBalancedPair(
+    {games: 2, whiteWins: 1, blackWins: 0, draws: 1, bareKings: 1, totalPlies: 120},
+    {games: 2, whiteWins: 0, blackWins: 0, draws: 1, unfinished: 1, moveLimits: 1, totalPlies: 145}
+  );
+  assert.equal(aggregate.draws, 2);
+  assert.equal(aggregate.bareKings, 1);
+  assert.equal(aggregate.candidateWhite.score, 0.75);
+  assert.equal(aggregate.candidateBlack.score, 0.5);
+  assert.equal(aggregate.score, 2 / 3);
+});

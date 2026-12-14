@@ -595,6 +595,20 @@
     };
   }
 
+  // Other material draws in ordinary chess need not hold under these rules.
+  function bareKings(state) {
+    var white = 0;
+    var black = 0;
+    for (var i = 0; i < state.board.length; i++) {
+      var piece = state.board[i];
+      if (!piece) continue;
+      if (piece.type !== "k") return false;
+      if (piece.color === "w") white++;
+      else if (piece.color === "b") black++;
+    }
+    return white === 1 && black === 1;
+  }
+
   function chooseHeuristicMove(state, options) {
     var candidates = expandMoveCandidates(state);
     var perspectiveColor = state.turn;
@@ -605,15 +619,16 @@
     var nextAnalysis;
     var score;
 
-    if (candidates.length === 0) {
+    if (candidates.length === 0 || (options && options.bareKingsDraw && bareKings(state))) {
       return null;
     }
 
     for (index = 0; index < candidates.length; index += 1) {
       nextState = engine.applyMove(state, candidates[index].move, candidates[index].promotion);
       nextAnalysis = engine.analyzeState(nextState);
-      if (options && options.positionCounts && nextAnalysis.status === "active" &&
-          options.positionCounts.get(repetitionKey(nextState, nextAnalysis)) >= 2) {
+      if (options && nextAnalysis.status === "active" &&
+          ((options.bareKingsDraw && bareKings(nextState)) ||
+           (options.positionCounts && options.positionCounts.get(repetitionKey(nextState, nextAnalysis)) >= 2))) {
         score = 0;
       } else {
         score = evaluateState(nextState, perspectiveColor, nextAnalysis, 1);
@@ -1001,6 +1016,7 @@
       transposition: new Map(),
       // The caller has counted the current position. Never mutate the game log.
       positionCounts: options && options.positionCounts ? new Map(options.positionCounts) : null,
+      bareKingsDraw: Boolean(options && options.bareKingsDraw),
       rootBonus: 0,
       leafEvaluator: leafEvaluator,
       modelBlendWeight: Math.max(0, Math.min(1, blendWeight)),
@@ -1057,7 +1073,9 @@
     var analysis;
 
     checkSearchBudget(context);
+    if (context.bareKingsDraw && bareKings(state)) return 0;
     if (!counts) {
+      if (context.bareKingsDraw && depth > 0) return searchNode(state, depth, alpha, beta, context, ply, null);
       key = stateKey(state, ep ? engine.coordToAlgebraic(ep.x, ep.y) : "-");
       return searchNode(state, depth, alpha, beta, context, ply, key);
     }
@@ -1196,7 +1214,7 @@
     var policyEvaluator;
     var completedRootScores = null;
 
-    if (candidates.length === 0) {
+    if (candidates.length === 0 || (options && options.bareKingsDraw && bareKings(state))) {
       return null;
     }
 
@@ -1235,11 +1253,11 @@
             nextAnalysis,
             state.rules
           );
-          // Put the bonus on ordinary leaves so even a repetition several
-          // plies ahead stays neutral when the first move gives check or wraps.
-          if (context.positionCounts) context.rootBonus = bonus;
+          // Keep draws and repetitions neutral even when the first move
+          // gives check, wraps or captures the last piece.
+          if (context.positionCounts || context.bareKingsDraw) context.rootBonus = bonus;
           score = alphaBeta(nextState, depth - 1, -Infinity, Infinity, context, 1);
-          if (!context.positionCounts) score += bonus;
+          if (!context.positionCounts && !context.bareKingsDraw) score += bonus;
           scoredCandidates.push({
             candidate: orderedCandidates[candidateIndex],
             score: score
@@ -1515,6 +1533,7 @@
     ModelVariantEngine: ModelVariantEngine,
     parseUciMove: parseUciMove,
     repetitionKey: repetitionKey,
+    bareKings: bareKings,
     expandMoveCandidates: expandMoveCandidates,
     evaluateState: evaluateState,
     createPolicyModelEvaluator: createPolicyModelEvaluator,

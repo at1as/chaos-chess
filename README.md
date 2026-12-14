@@ -42,7 +42,7 @@ node scripts/compare-openings.js     # All 31 variants
 
 I don’t know yet. In two earlier tests against my original search engine, the hybrid won five variant games and lost two. I stopped the other 69 after 30 moves apiece. I’d originally counted those as draws. I also found that 141 of the 281 validation positions had identical inputs in training. [Here’s what I got wrong.](docs/experiment-log.md#a-correction-to-the-may-results)
 
-I doubled the move limit for [24 games with the new networks](docs/experiment-log.md#how-many-games-finish-at-normal). Six ended in checkmate. The other 18 repeated a position three times. After [teaching the search to look for repetitions](docs/experiment-log.md#can-the-search-see-a-repetition-coming), I got that down to two. I also got 13 games that ran out of moves.
+In [24 games with the new networks](docs/experiment-log.md#can-the-search-see-a-repetition-coming), the hybrids were ahead 5–4 when I stopped them after 60 moves apiece. I [doubled the limit for the unfinished games](docs/experiment-log.md#what-happened-to-the-13-unfinished-games). The hybrids lost all five of the extra games that ended in checkmate.
 
 ## What if I teach it two rules separately?
 

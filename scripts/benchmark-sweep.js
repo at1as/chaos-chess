@@ -47,6 +47,7 @@ function aggregateColorBalancedPair(candidateAsWhite, candidateAsBlack) {
     wins,
     losses,
     draws,
+    bareKings: (candidateAsWhite.bareKings || 0) + (candidateAsBlack.bareKings || 0),
     unfinished,
     repetitions: (candidateAsWhite.repetitions || 0) + (candidateAsBlack.repetitions || 0),
     moveLimits: (candidateAsWhite.moveLimits || 0) + (candidateAsBlack.moveLimits || 0),
@@ -110,6 +111,7 @@ function runColorBalancedSweep(config) {
       wins: 0,
       losses: 0,
       draws: 0,
+      bareKings: 0,
       unfinished: 0,
       repetitions: 0,
       moveLimits: 0,
@@ -191,6 +193,7 @@ function runColorBalancedSweep(config) {
     summary.totals.wins += aggregate.wins;
     summary.totals.losses += aggregate.losses;
     summary.totals.draws += aggregate.draws;
+    summary.totals.bareKings += aggregate.bareKings;
     summary.totals.unfinished += aggregate.unfinished;
     summary.totals.repetitions += aggregate.repetitions;
     summary.totals.moveLimits += aggregate.moveLimits;
@@ -226,7 +229,7 @@ function formatSweepSummary(summary) {
     `Move time: ${summary.moveTime} ms`,
     `Candidate wins: ${summary.totals.wins}`,
     `Reference wins: ${summary.totals.losses}`,
-    `Stalemates: ${summary.totals.draws}`,
+    `Draws: ${summary.totals.draws} (${summary.totals.draws - summary.totals.bareKings} stalemates, ${summary.totals.bareKings} bare kings)`,
     `Unfinished: ${summary.totals.unfinished} (${summary.totals.repetitions} repetitions, ${summary.totals.moveLimits} move limits)`,
     `Candidate score (finished games only): ${display(summary.totals.score)}`,
     `Candidate as White score: ${display(summary.totals.candidateWhiteScore)}`,

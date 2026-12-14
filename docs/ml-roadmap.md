@@ -19,12 +19,12 @@ I’ve now [generated and checked 95,808 positions](variant-dataset.md#the-first
 1. **Can it score unfamiliar positions?** I [compared six networks and the handwritten evaluation](variant-results.md) against a two-ply search. The handwritten scores came closest on all eight unseen combinations.
 2. **Does it play better?** Give ML Hybrid and Variant Search the same time per move. Start from the same positions, swap colours and run one game at a time. Repeat with the network’s five rule inputs set to zero. The rest of the engine always gets the actual rules.
 
-I tried [24 games under familiar rules](experiment-log.md#how-many-games-finish-at-normal) with the network supplying 10% of the evaluation and 600 ms per move. Only one pair finished in both colours. After [giving the search the game history](experiment-log.md#can-the-search-see-a-repetition-coming), two pairs finished in both colours. I’d look at the 13 games that hit the move limit before trying the eight unseen variants.
+I tried [24 games under familiar rules](experiment-log.md#how-many-games-finish-at-normal) with the network supplying 10% of the evaluation and 600 ms per move. Only one pair finished in both colours. After [giving the search the game history](experiment-log.md#can-the-search-see-a-repetition-coming), two pairs finished in both colours. [Extending the games to 120 moves apiece](experiment-log.md#what-happened-to-the-13-unfinished-games) and scoring bare kings as a draw brought that up to five pairs out of 12. I haven’t run this comparison on the eight unseen variants yet.
 
 ## What I’d publish
 
 I’d like to be able to click through from a row of results to a game where the network made a difference. Ideally one it won and one it lost.
 
-Alongside the replays I’d include the split, seeds, model weights, search settings, completed depths and results by variant. I’d use fresh openings for the comparison and report the uncertainty on the paired results. The benchmark now scores only games that end in checkmate or stalemate.
+Alongside the replays I’d include the split, seeds, model weights, search settings, completed depths and results by variant. I’d use fresh openings for the comparison and report the uncertainty on the paired results. The benchmark scores checkmates, stalemates and draws with just the two kings left.
 
 [What runs today](ai-architecture.md) · [Training and benchmarks](training.md)

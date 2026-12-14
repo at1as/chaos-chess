@@ -1,5 +1,27 @@
 # Experiment Log
 
+## What happened to the 13 unfinished games?
+
+**December 14, 2026.** At 60 moves apiece, the hybrids were ahead five games to four. I let them play up to 120 moves apiece. Variant Search won all five of the extra games that ended in mate.
+
+One of the 13 [had been over for ten moves](https://www.jasonwillems.com/chaos-chess/?replay=14.g1f3.d7d5.g2g3.b8c6.f1c6.e7e5.c2c4.d5c4.d1a4.b7b5.e1g1.b5a4.b2b4.c8f3.c1d8.e8c8.b1c3.g7g5.a2a4.h7h5.a4h5.g8f6.h2h4.g5h4.a1h1.h8h1.d2d4.e5d4.e2e4.d8d2.g3g2.c7c5.f2f4.c5b4.g1h1.f8c5.c3a2.a7a5.e4e5.f6e4.a2g3.e4f2.h1a1.f7f5.f1c1.c8d8.g3a4.d2a2.a1b1.a2a1.c1a1.f2d3.a4c5.a5a4.g2g4.a4a3.b1a1.f5g4.f4f5.d8c7.f5f6.a3a2.f6f7.d3b4.f7f8q.b4c2.a1h2.a2a1q.f8d8.c7b7.d8d5.b7a7.d5d7.a7h8.d7d8.h8a7.d8d7.a7h8.d7d8.h8g7.d8d7.g7h6.d7c6.h6a5.c6d5.a5h5.d5f3.h5a4.f3a6.a4h5.a6a1.h5a6.h2a2.c2b4.a2h2.a6b7.e5e6.b4c6.e6e7.c6e7). On move 50 Black’s knight took White’s last pawn on e7. With Kamikaze on, the knight disappeared as well. That left the two kings.
+
+The benchmark now gives each player half a point as soon as that happens. Both players also score that position as a draw during search. I left the original logs alone and picked up the other 12 games at move 61, with the same models, 600 ms per move and the full history of repeated positions.
+
+| Result | At 60 moves each | After the extension |
+| --- | ---: | ---: |
+| ML Hybrid wins | 5 | 5 |
+| Variant Search wins | 4 | 9 |
+| Draws with just the kings left | 0 | 1 |
+| Threefold repetitions | 2 | 2 |
+| Still playing at the limit | 13 | 7 |
+| Games scored | 9 of 24 | 15 of 24 |
+| Pairs scored in both colours | 2 of 12 | 5 of 12 |
+
+Five extra mates were enough to reverse the result. I’d be careful about reading much into either score. There are only four openings here, and four of the seven games still going at move 120 came from the same one. I’ve left the two repetitions and seven unfinished games out of the score.
+
+[Original 60-move games](../experiments/results/friendly-fire-kamikaze-v1/normal-pilot-repetition.json) · [Extended games](../experiments/results/friendly-fire-kamikaze-v1/normal-pilot-extended.json) · [Continue from the saved positions](training.md#continue-the-13-games-that-ran-out-of-moves)
+
 ## Can the search see a repetition coming?
 
 **December 14, 2026.** In [the first pilot](#how-many-games-finish-at-normal) I had a fairly good way of spotting a repetition. Unfortunately the only part of the program that knew about it was the bit keeping score.

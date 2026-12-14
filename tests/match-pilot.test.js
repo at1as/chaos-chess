@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const {ChessGame, analyzeState, createStateFromPieces} = require("../src/engine.js");
 const {decodeGame, maskFor, playMove, rulesFor} = require("../src/challenges.js");
 const {completedScore, matchStatus, playMatch, positionKey} = require("../scripts/match-play.js");
-const {schedule, settings, candidateOptions, verifyGame, summarize} = require("../scripts/match-pilot.js");
+const {schedule, settings, candidateOptions, verifyGame, summarize, inputs, tally} = require("../scripts/match-pilot.js");
 const {countPairs} = require("../scripts/report-match-pilot.js");
 
 test("the initial position counts, the second appearance plays on and the third stops", () => {
@@ -100,33 +100,47 @@ test("the pilot isolates unfinished games and scores each candidate from its own
 
 function checkReplays(pilot) {
   const training = require("../experiments/results/friendly-fire-kamikaze-v1/training.json");
-  assert.deepEqual(pilot.settings, settings);
+  const input = inputs(Boolean(pilot.extension));
+  const {jobs, settings: limits} = input;
+  assert.deepEqual(pilot.settings, limits);
   assert.deepEqual(pilot.models, training.runs.map(({file, sha256}) => ({file, sha256})));
-  const jobs = schedule();
   assert.equal(pilot.games.length, jobs.length);
   assert.equal(pilot.distinctReplays, new Set(pilot.games.map(g => g.replay)).size);
   const records = pilot.games.map(({status, winner, plies, replay, ...job}, i) => {
     assert.deepEqual(job, jobs[i]);
     const [mask, ...moves] = replay.split(".");
     assert.equal(Number(mask), job.mask);
-    assert.deepEqual(moves.slice(0, job.opening.length), job.opening);
+    const prefix = input.openings[i];
+    assert.deepEqual(moves.slice(0, prefix.length), prefix);
+    if (input.parent && input.parent.games[i].status !== "moveLimit") {
+      assert.deepEqual(pilot.games[i], input.parent.games[i]);
+    }
     assert.equal(moves.length, plies);
     const game = new ChessGame(rulesFor(job.mask));
     const visits = new Map();
     for (const move of moves) {
-      assert.equal(matchStatus(game, visits, settings.maxPlies), "active");
+      assert.equal(matchStatus(game, visits, limits.maxPlies, Boolean(limits.bareKingsDraw)), "active");
       playMove(game, move);
     }
     assert.notEqual(status, "active");
-    assert.equal(matchStatus(game, visits, settings.maxPlies), status);
+    assert.equal(matchStatus(game, visits, limits.maxPlies, Boolean(limits.bareKingsDraw)), status);
     assert.equal(game.analysis.winner, winner);
     return {job, summary: {status, winner}};
   });
-  const {totals, byMode, byMask, pairsFinished, depths} = pilot;
-  assert.deepEqual(summarize(records), {totals, byMode, byMask});
+  const {totals, byMode, byMask, pairsFinished, extension} = pilot;
+  assert.deepEqual(summarize(records, limits), {totals, byMode, byMask});
   assert.deepEqual(countPairs(records), pairsFinished);
   assert.equal(2 * pairsFinished.both + pairsFinished.one, totals.finished);
-  const searched = pilot.games.reduce((n, g) => n + g.plies - g.opening.length, 0);
+  const searched = pilot.games.reduce((n, g, i) => n + g.plies - input.openings[i].length, 0);
+  if (extension) {
+    assert.equal(extension.parentSha256, input.parentSha256);
+    assert.equal(extension.newPlies, searched);
+    const capped = records.filter((r, i) => input.parent.games[i].status === "moveLimit");
+    assert.deepEqual(extension.previouslyCapped, tally(capped, limits));
+    assert.equal(extension.gamesWithNewMoves, 12);
+    assert.equal(pilot.games.filter(g => g.plies > settings.maxPlies).length, 12);
+  }
+  const depths = extension ? extension.depths : pilot.depths;
   const sum = counts => Object.values(counts).reduce((a, b) => a + b, 0);
   assert.equal(sum(depths.hybrid) + sum(depths.search), searched);
 }
@@ -140,4 +154,12 @@ test("both pilots replay from the same jobs, budget and weights without loading 
   assert.notEqual(rerun.source, original.source);
   checkReplays(original);
   checkReplays(rerun);
+});
+
+test("the extended pilot preserves the saved moves, scores and complete repetition histories", () => {
+  const pilot = require("../experiments/results/friendly-fire-kamikaze-v1/normal-pilot-extended.json");
+  assert.equal(pilot.repetitionAware, true);
+  assert.equal(pilot.settings.bareKingsDraw, true);
+  assert.equal(pilot.settings.maxPlies, 240);
+  checkReplays(pilot);
 });

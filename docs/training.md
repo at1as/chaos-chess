@@ -68,7 +68,7 @@ node scripts/benchmark-sweep.js --candidate hybrid --reference search \
 
 That’s 40 games, four per seed in each colour. Omit both `--candidate-model` and `--candidate-blend` to play the bundled model at 10%. Use `--rules friendlyFire,kamikaze` to pick a specific combination. Random rules can include ordinary chess.
 
-Run timed matches one at a time. A win is worth one point and a stalemate half a point. Divide by the number of games that ended in checkmate or stalemate. The benchmark stops at the third occurrence of a position or when it hits the move limit. Those games count as unfinished and drop out of the score. If none finish, the sweep prints `n/a` (`null` in JSON).
+Run timed matches one at a time. A win is worth one point. Stalemates and games that get down to just the two kings are worth half a point each. Divide by the number of games that finished. The benchmark stops at the third occurrence of a position or when it hits the move limit. Those games count as unfinished and drop out of the score. If none finish, the sweep prints `n/a` (`null` in JSON).
 
 ## The 24-game pilot
 
@@ -88,6 +88,20 @@ Both players get the history of the game, including the opening. During search, 
 The runner saves each game in `ml/experiments/normal-pilot-v2/`. Run the same command again to resume after an interruption. It checks the code, Node version, schedule and model checksums before resuming. To start over, pass a new directory to the run, verification and report commands. You can still check the original run with `node scripts/match-pilot.js verify ml/experiments/normal-pilot-v1` if you have those logs.
 
 Timed searches can pick different moves on a second run. Verification replays the saved moves and checks the results without running a search. The report includes those replays, the number of pairs that finished in both colours and a count of moves at each completed search depth.
+
+## Continue the 13 games that ran out of moves
+
+The two original pilots predate the draw for bare kings. To reproduce the extension, use the same six models and Node.js 20.19.0. You can skip playing the first 60 moves apiece. The runner reads the [saved replays](../experiments/results/friendly-fire-kamikaze-v1/normal-pilot-repetition.json) directly from the repository.
+
+```sh
+node --max-old-space-size=464 --max-semi-space-size=16 scripts/match-pilot.js extend
+node scripts/match-pilot.js verify ml/experiments/normal-pilot-v3
+node scripts/report-match-pilot.js ml/experiments/normal-pilot-v3 > ml/experiments/normal-pilot-v3/report.json
+```
+
+Replaying the moves restores the position counts for both players. Nine checkmates and two repetitions carry over. One game ends in a draw at move 50, when the last two pieces other than the kings disappear. The other 12 continue from move 61 at Normal, up to 120 moves per player in total.
+
+The report covers all 24 games. `extension.previouslyCapped` counts just the 13 that hit the original limit. The search depths in `extension.depths` cover only the new moves. Run the same command to resume an interrupted extension. The runner checks the original report, source, models and settings before using its checkpoints.
 
 ## Other experiments
 

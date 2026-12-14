@@ -6,6 +6,7 @@ const path = require("node:path");
 const {createHash} = require("node:crypto");
 const {isDeepStrictEqual} = require("node:util");
 const {ChessGame} = require("../src/engine.js");
+const {bareKings} = require("../src/computer-engines.js");
 const {encodeGame, playMove, rulesFor} = require("../src/challenges.js");
 const {loadModels} = require("./evaluate-variants.js");
 const {completedScore, matchStatus, playMatch} = require("./match-play.js");
@@ -13,6 +14,8 @@ const {completedScore, matchStatus, playMatch} = require("./match-play.js");
 const root = path.resolve(__dirname, "..");
 const modelDir = path.join(root, "ml/experiments/friendly-fire-kamikaze-models");
 const pilotDir = path.join(root, "ml/experiments/normal-pilot-v2");
+const extendedDir = path.join(root, "ml/experiments/normal-pilot-v3");
+const previousReport = path.join(root, "experiments/results/friendly-fire-kamikaze-v1/normal-pilot-repetition.json");
 const modes = ["rules", "blind", "masked"];
 const settings = {moveTime: 600, maxPlies: 120, modelBlendWeight: 0.10};
 const repetitionAware = true;
@@ -47,31 +50,81 @@ function candidateOptions(pair, mode) {
   return {leafEvaluator, modelBlendWeight: settings.modelBlendWeight};
 }
 
-function play(job, pair) {
+// A saved replay is also a complete opening for playMatch. Replaying it
+// rebuilds the turn, castling, en passant and every previous position count.
+function savedOpening(row, job) {
+  const {status, winner, plies, replay, ...savedJob} = row;
+  const [mask, ...moves] = replay.split(".");
+  if (!isDeepStrictEqual(job, savedJob) || mask !== String(job.mask) || moves.length !== plies ||
+      !isDeepStrictEqual(moves.slice(0, job.opening.length), job.opening)) {
+    throw new Error("Unexpected saved game " + job.gameId);
+  }
+  const game = new ChessGame(rulesFor(job.mask));
+  const visits = new Map();
+  let end = matchStatus(game, visits, settings.maxPlies, false);
+  let firstDraw;
+  for (const move of moves) {
+    if (end !== "active") throw new Error("Move after " + end);
+    playMove(game, move);
+    end = matchStatus(game, visits, settings.maxPlies, false);
+    if (!firstDraw && bareKings(game.state)) firstDraw = game.history.length;
+  }
+  if (end === "active" || end !== status || game.analysis.winner !== winner) {
+    throw new Error("Incorrect saved result " + job.gameId);
+  }
+  return firstDraw ? moves.slice(0, firstDraw) : moves;
+}
+
+function inputs(extend) {
+  const jobs = schedule();
+  if (!extend) return {jobs, settings, openings: jobs.map(job => job.opening)};
+  const bytes = fs.readFileSync(previousReport);
+  const parent = JSON.parse(bytes);
+  if (!parent.repetitionAware || !isDeepStrictEqual(parent.settings, settings) || parent.games.length !== jobs.length) {
+    throw new Error("Expected the Normal pilot with repetition history");
+  }
+  return {
+    settings: {...settings, maxPlies: 240, bareKingsDraw: true},
+    jobs, openings: jobs.map((job, i) => savedOpening(parent.games[i], job)),
+    parent, parentSha256: createHash("sha256").update(bytes).digest("hex")
+  };
+}
+
+function checkPlan(plan, input) {
+  if (!isDeepStrictEqual(plan.jobs, input.jobs) || !isDeepStrictEqual(plan.settings, input.settings) ||
+      plan.parentSha256 !== input.parentSha256 || (input.parent && (!plan.repetitionAware ||
+        plan.node !== input.parent.node || !isDeepStrictEqual(plan.models, input.parent.models)))) {
+    throw new Error("Unexpected pilot schedule, parent or models");
+  }
+}
+
+function play(job, pair, limits, opening) {
   const white = job.side === "w";
   const candidate = candidateOptions(pair, job.mode);
   const result = playMatch({
-    ...settings, repetitionAware, gameId: job.gameId, rules: rulesFor(job.mask), opening: job.opening,
+    ...limits, bareKingsDraw: Boolean(limits.bareKingsDraw), repetitionAware,
+    gameId: job.gameId, rules: rulesFor(job.mask), opening,
     whiteBot: white ? "hybrid" : "search", blackBot: white ? "search" : "hybrid",
     whiteOptions: white ? candidate : {}, blackOptions: white ? {} : candidate
   });
   return {job, ...result};
 }
 
-function verifyGame(record, job) {
+function verifyGame(record, job, limits = settings, opening = job.opening) {
   const {summary, moves} = record;
   if (!isDeepStrictEqual(record.job, job) || summary.gameId !== job.gameId) {
     throw new Error("Wrong game for " + job.gameId);
   }
   const game = new ChessGame(rulesFor(job.mask));
   const visits = new Map();
-  let status = matchStatus(game, visits, settings.maxPlies);
+  const currentStatus = () => matchStatus(game, visits, limits.maxPlies, Boolean(limits.bareKingsDraw));
+  let status = currentStatus();
   function advance(uci) {
     if (status !== "active") throw new Error("Move after " + status);
     playMove(game, uci);
-    status = matchStatus(game, visits, settings.maxPlies);
+    status = currentStatus();
   }
-  for (const uci of job.opening) advance(uci);
+  for (const uci of opening) advance(uci);
   for (const move of moves) {
     if (move.turn !== game.state.turn || !Number.isFinite(move.ms) || move.ms < 0 ||
         !Number.isInteger(move.depth) || move.depth < 0 || !Number.isInteger(move.nodes) || move.nodes < 0) {
@@ -86,24 +139,26 @@ function verifyGame(record, job) {
   }
 }
 
-function tally(records) {
+function tally(records, limits = settings) {
   const count = status => records.filter(r => r.summary.status === status).length;
   const wins = records.filter(r => r.summary.winner === r.job.side).length;
   const losses = count("checkmate") - wins;
   const stalemates = count("stalemate");
-  const finished = wins + losses + stalemates;
+  const kings = count("bareKings");
+  const finished = wins + losses + stalemates + kings;
   return {
     games: records.length, finished, wins, losses, stalemates,
+    ...(limits.bareKingsDraw || kings ? {bareKings: kings} : {}),
     repetitions: count("repetition"), moveLimits: count("moveLimit"),
-    score: completedScore(wins, losses, stalemates)
+    score: completedScore(wins, losses, stalemates + kings)
   };
 }
 
-function summarize(records) {
+function summarize(records, limits = settings) {
   return {
-    totals: tally(records),
-    byMode: Object.fromEntries(modes.map(m => [m, tally(records.filter(r => r.job.mode === m))])),
-    byMask: Object.fromEntries(openings.map(([mask]) => [mask, tally(records.filter(r => r.job.mask === mask))]))
+    totals: tally(records, limits),
+    byMode: Object.fromEntries(modes.map(m => [m, tally(records.filter(r => r.job.mode === m), limits)])),
+    byMask: Object.fromEntries(openings.map(([mask]) => [mask, tally(records.filter(r => r.job.mask === mask), limits)]))
   };
 }
 
@@ -113,11 +168,12 @@ function write(file, data) {
 }
 
 function run(command, dir) {
-  const jobs = schedule();
   const read = file => JSON.parse(fs.readFileSync(file, "utf8"));
-  const building = command === "run";
+  const building = command !== "verify";
   const planFile = path.join(dir, "plan.json");
   const reportFile = path.join(dir, "results.json");
+  const input = inputs(building ? command === "extend" : Boolean(read(planFile).parentSha256));
+  const {jobs, settings: limits, parentSha256} = input;
   let pairs;
   if (building) {
     const training = read(path.join(modelDir, "training.json"));
@@ -127,18 +183,19 @@ function run(command, dir) {
       "../src/engine", "../src/computer-engines", "../src/challenges", "../src/position-encoder"]) {
       hash.update(fs.readFileSync(path.join(__dirname, file + ".js")));
     }
-    const plan = {settings, repetitionAware, jobs, node: process.version, source: hash.digest("hex"),
+    const plan = {settings: limits, ...(parentSha256 ? {parentSha256} : {}), repetitionAware,
+      jobs, node: process.version, source: hash.digest("hex"),
       models: training.runs.map(({file, sha256}) => ({file, sha256}))};
+    checkPlan(plan, input);
     fs.mkdirSync(dir, {recursive: true});
     if (!fs.readdirSync(dir).length) write(planFile, plan);
     if (!isDeepStrictEqual(read(planFile), plan)) throw new Error("Cannot resume with different settings, code or weights");
   }
   const saved = read(planFile);
-  if (!isDeepStrictEqual(saved.jobs, jobs) || !isDeepStrictEqual(saved.settings, settings)) {
-    throw new Error("Unexpected pilot schedule");
-  }
+  checkPlan(saved, input);
   const records = [];
-  for (const job of jobs) {
+  for (const [i, job] of jobs.entries()) {
+    const opening = input.openings[i];
     const file = path.join(dir, job.gameId + ".json");
     const fresh = building && !fs.existsSync(file);
     if (fresh) {
@@ -146,12 +203,12 @@ function run(command, dir) {
       if (bavail * bsize < 5 * 2 ** 30) throw new Error("Less than 5 GiB free. Resume after freeing disk space.");
       const pair = pairs.find(p => p.seed === job.seed);
       if (!pair) throw new Error("Missing model pair for seed " + job.seed);
-      const record = play(job, pair);
-      verifyGame(record, job);
+      const record = play(job, pair, limits, opening);
+      verifyGame(record, job, limits, opening);
       write(file, record);
     }
     const record = read(file);
-    verifyGame(record, job);
+    verifyGame(record, job, limits, opening);
     records.push(record);
     if (fresh) {
       const {bavail, bsize} = fs.statfsSync(dir);
@@ -159,10 +216,10 @@ function run(command, dir) {
       const peak = Math.ceil(process.resourceUsage().maxRSS / 1024);
       const free = (bavail * bsize / 2 ** 30).toFixed(2);
       console.log(new Date().toISOString(), records.length + "/" + jobs.length, job.gameId,
-        status, winner || "-", plies, "plies", "peak", peak, "MiB, free", free, "GiB");
+        status, winner || "-", plies, "plies", record.moves.length, "new, peak", peak, "MiB, free", free, "GiB");
     }
   }
-  const report = summarize(records);
+  const report = summarize(records, limits);
   if (building) write(reportFile, report);
   if (!isDeepStrictEqual(report, read(reportFile))) throw new Error("Results disagree with the saved games");
   console.table({all: report.totals, ...report.byMode});
@@ -171,11 +228,11 @@ function run(command, dir) {
 
 if (require.main === module) {
   const [command = "plan", out, ...extra] = process.argv.slice(2);
-  if (extra.length || !["plan", "run", "verify"].includes(command)) {
-    throw new Error("Use plan, run or verify with an optional output directory.");
+  if (extra.length || !["plan", "run", "extend", "verify"].includes(command)) {
+    throw new Error("Use plan, run, extend or verify with an optional output directory.");
   }
   if (command === "plan") console.log(JSON.stringify({settings, repetitionAware, jobs: schedule()}, null, 2));
-  else run(command, out || pilotDir);
+  else run(command, out || (command === "extend" ? extendedDir : pilotDir));
 }
 
-module.exports = {settings, schedule, candidateOptions, verifyGame, summarize};
+module.exports = {settings, schedule, candidateOptions, verifyGame, summarize, inputs, checkPlan, tally};
