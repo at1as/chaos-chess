@@ -22,7 +22,7 @@ Had I stopped after switching off the five inputs, I’d have concluded that tel
 
 There’s a catch with comparing the two columns. Every game on the right has Kamikaze switched on. The handwritten evaluation also had an easier time with those positions. I’d be reluctant to claim that the networks got better at variants they’d never seen.
 
-The handwritten evaluation came closest in all eight unseen variants. It also happens to be the function I use at the leaves of the search that supplied the answers. Does adding a network help the engine win? In my [first 24 matches](experiment-log.md#how-many-games-finish-at-normal) under familiar rules, only six games finished.
+The handwritten evaluation came closest in all eight unseen variants. It also happens to be the function I use at the leaves of the search that supplied the answers. Does adding a network help the engine win? In my [first 24 matches](experiment-log.md#how-many-games-finish-at-normal) under familiar rules, only six games finished. [Giving both players the game history](experiment-log.md#can-the-search-see-a-repetition-coming) brought that up to nine.
 
 ## How big was the difference?
 

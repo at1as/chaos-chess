@@ -98,8 +98,7 @@ test("the pilot isolates unfinished games and scores each candidate from its own
   assert.equal(report.byMode.masked.score, null);
 });
 
-test("the saved pilot results can be checked from the replays without loading any networks", () => {
-  const pilot = require("../experiments/results/friendly-fire-kamikaze-v1/normal-pilot.json");
+function checkReplays(pilot) {
   const training = require("../experiments/results/friendly-fire-kamikaze-v1/training.json");
   assert.deepEqual(pilot.settings, settings);
   assert.deepEqual(pilot.models, training.runs.map(({file, sha256}) => ({file, sha256})));
@@ -130,4 +129,15 @@ test("the saved pilot results can be checked from the replays without loading an
   const searched = pilot.games.reduce((n, g) => n + g.plies - g.opening.length, 0);
   const sum = counts => Object.values(counts).reduce((a, b) => a + b, 0);
   assert.equal(sum(depths.hybrid) + sum(depths.search), searched);
+}
+
+test("both pilots replay from the same jobs, budget and weights without loading the networks", () => {
+  const original = require("../experiments/results/friendly-fire-kamikaze-v1/normal-pilot.json");
+  const rerun = require("../experiments/results/friendly-fire-kamikaze-v1/normal-pilot-repetition.json");
+  assert.ok(!original.repetitionAware);
+  assert.equal(rerun.repetitionAware, true);
+  assert.equal(rerun.node, original.node);
+  assert.notEqual(rerun.source, original.source);
+  checkReplays(original);
+  checkReplays(rerun);
 });

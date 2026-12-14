@@ -1,5 +1,31 @@
 # Experiment Log
 
+## Can the search see a repetition coming?
+
+**December 14, 2026.** In [the first pilot](#how-many-games-finish-at-normal) I had a fairly good way of spotting a repetition. Unfortunately the only part of the program that knew about it was the bit keeping score.
+
+I gave both engines the history of the game and kept track of the positions in each line they searched. A third visit scores zero in the search, even if the move gives check or crosses the edge of the board. If every alternative looks worse, the engine can still take the repetition. The benchmark still counts that game as unfinished.
+
+I played the same 24 games again with the same four openings, colours, weights and 600 ms per move.
+
+| What happened | Original | With history |
+| --- | ---: | ---: |
+| Checkmate | 6 | 9 |
+| Stalemate | 0 | 0 |
+| Threefold repetition | 18 | 2 |
+| Still playing after 60 moves each | 0 | 13 |
+| Pairs that finished in both colours | 1 of 12 | 2 of 12 |
+
+Of the 18 games that repeated the first time, four ended in mate, one repeated again and 13 hit the move limit. One of the original six mates went the other way and ended in a repetition. The hybrids won five and lost four. I’d want considerably more than two complete pairs before trying to rank the networks.
+
+Timed games can diverge well before either player has a chance to repeat. So I also took the last decision from each of the original 18 repetitions and searched it twice at the depth the engine had reached, with the clock off. Without the history I got the original move all 18 times. With it, the engine changed its mind nine times.
+
+For example, in [this game](https://www.jasonwillems.com/chaos-chess/?replay=22.d2d4.g8f6.g1f3.g7g6.b2b4.d7d5.c1f6.e7e5.c2c4.d5c4.d1a4.b7b5.a4h4.d8h4.b1c3.c8f3.e2e4.b8c6.g2g4.e8c8.f2f4.e5d4.f1d3.h7h5.e1c1.h5g4.h2h4.a7a5.h4a5.h8h1.a2a4.g6g4.a4b5.c8b8.d3c4.d8d1.e4e5.g4g2.c3a2.g2g1q.a2g1.c6d4.f4f6.f8h6.c1b1.h6f4.e5e7.f7e6.f6f8q.b8a7.f8a5.a7h6.a5h4.h6a7.h4a4.a7h7.a4h5.h7a7.h5a4.a7h7.a4h5.h7a7.h5a6) the first 62 half-moves were identical. On move 32 White’s queen went from h5 to a6. In the original game she went back to a4 for the third time. [Here’s the test](../tests/repetition-search.test.js) that compares the two moves at the same depth.
+
+I’m less sure about simply doubling the move limit again. One of the 13 games had a promotion on move 58. Another spent its last ten moves apiece with just the two kings left.
+
+[Original games](../experiments/results/friendly-fire-kamikaze-v1/normal-pilot.json) · [Games with history](../experiments/results/friendly-fire-kamikaze-v1/normal-pilot-repetition.json) · [Run the pilot](training.md#the-24-game-pilot)
+
 ## How many games finish at Normal?
 
 **December 14, 2026.** Six out of 24. All six ended in checkmate. I stopped the other 18 when the same position came up for the third time. Nobody ran out of moves.

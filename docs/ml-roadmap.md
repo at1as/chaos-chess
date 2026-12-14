@@ -19,7 +19,7 @@ I’ve now [generated and checked 95,808 positions](variant-dataset.md#the-first
 1. **Can it score unfamiliar positions?** I [compared six networks and the handwritten evaluation](variant-results.md) against a two-ply search. The handwritten scores came closest on all eight unseen combinations.
 2. **Does it play better?** Give ML Hybrid and Variant Search the same time per move. Start from the same positions, swap colours and run one game at a time. Repeat with the network’s five rule inputs set to zero. The rest of the engine always gets the actual rules.
 
-I tried [24 games under familiar rules](experiment-log.md#how-many-games-finish-at-normal) with the network supplying 10% of the evaluation and 600 ms per move. Only one pair finished in both colours. Eighteen games repeated a position three times. I’d look at what the search does when it can force a repetition before trying the eight unseen variants.
+I tried [24 games under familiar rules](experiment-log.md#how-many-games-finish-at-normal) with the network supplying 10% of the evaluation and 600 ms per move. Only one pair finished in both colours. After [giving the search the game history](experiment-log.md#can-the-search-see-a-repetition-coming), two pairs finished in both colours. I’d look at the 13 games that hit the move limit before trying the eight unseen variants.
 
 ## What I’d publish
 
