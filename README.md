@@ -42,11 +42,13 @@ node scripts/compare-openings.js     # All 31 variants
 
 I don’t know yet. In two earlier tests against my original search engine, the hybrid won five variant games and lost two. I stopped the other 69 after 30 moves apiece. I’d originally counted those as draws. I also found that 141 of the 281 validation positions had identical inputs in training. [Here’s what I got wrong.](docs/experiment-log.md#a-correction-to-the-may-results)
 
-This time I’ve generated [95,808 positions from 2,840 games](docs/variant-dataset.md) to see whether a network can play Friendly fire and Kamikaze together if I teach it the two rules separately. I had to leave eight variants out of training. Otherwise I could give the game away just by letting the pawns move backwards as well.
+## What if I teach it two rules separately?
 
-I haven’t trained the new network yet. I did catch [a pawn and a knight taking two different routes to the same board](docs/variant-dataset.md#how-a-pawn-and-a-knight-gave-me-the-same-position).
+I trained a new network on games with Friendly fire and games with Kamikaze. I left out [all eight variants](docs/variant-dataset.md) where both were switched on. Then I asked it to score 2,490 positions from those eight variants.
 
-It took about 12 hours to play those games. The [dataset](docs/variant-dataset.md#use-the-games-in-this-repo) compresses to 7.76 MiB, so I’ve included it in the repo.
+I got two different answers to the question of whether it helps to tell the network the rules. Hiding them after training made its estimates worse. Training a second network without them from the start worked slightly better. My handwritten evaluation got closer to the search scores than either network in all eight variants.
+
+[The results and an opening where White takes its own pawn with the queen](docs/variant-results.md) · [Repeat the experiment](docs/variant-results.md#repeat-the-experiment)
 
 ## What’s in the engine?
 

@@ -1,6 +1,6 @@
 # Training and benchmarking
 
-For the experiment on unseen rule combinations, [unpack the games included in the repo](variant-dataset.md#use-the-games-in-this-repo). Pass `ml/experiments/friendly-fire-kamikaze/train.jsonl` and `ml/experiments/friendly-fire-kamikaze/validation.jsonl` to the value trainer with `--train` and `--validation`. Save `familiar.jsonl` and `unseen.jsonl` for testing.
+To [repeat the experiment on unseen rule combinations](variant-results.md#repeat-the-experiment), unpack the bundled games, then use `make train-variants` and `make eval-variants`. The trainer reads only the training and validation positions. The evaluator uses the saved weights to score both test sets.
 
 The commands below reproduce the earlier approach, which splits individual positions at random.
 

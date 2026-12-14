@@ -1,10 +1,16 @@
 # Experiment Log
 
+## December 14, 2026 · Does it help to tell the network the rules?
+
+I [trained three pairs of networks](variant-results.md). On the eight unseen combinations, the networks given the rules had a combined RMSE of 0.1592 against a two-ply search. Hiding the rules at test time raised it to 0.1689. Training without them brought it down to 0.1550. The handwritten evaluation scored 0.1167.
+
+The browser still uses the original model. I haven’t played any matches with the new weights.
+
 ## December 14, 2026 · Friendly fire and Kamikaze
 
 I generated [2,840 games](variant-dataset.md#the-first-2840-games) and set aside all 80 games where both rules were in effect. That gives me 2,490 positions to test whether the network can put the two rules together. I have 77,558 positions to train on, 7,905 for validation and 7,855 for a second test under familiar rules.
 
-I found [ten test positions](variant-dataset.md#how-a-pawn-and-a-knight-gave-me-the-same-position) that would have slipped past a check for identical inputs. The board was the same, but the rules had changed. I removed them before exporting the files. Training is next.
+I found [ten test positions](variant-dataset.md#how-a-pawn-and-a-knight-gave-me-the-same-position) that would have slipped past a check for identical inputs. The board was the same, but the rules had changed. I removed them before exporting the files.
 
 ## A correction to the May results
 

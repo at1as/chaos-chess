@@ -1,0 +1,511 @@
+{
+  "familiar": {
+    "games": 230,
+    "positions": 7855,
+    "rmse": {
+      "mean": 0.7292849323825482,
+      "heuristic": 0.16951973474583304,
+      "blind": 0.17286242205870034,
+      "masked": 0.17694716570386504,
+      "rules": 0.17188055412904416
+    },
+    "rulesMinusBaseline95": {
+      "blind": [
+        -0.0020196031159036842,
+        0.00009079563224023701
+      ],
+      "masked": [
+        -0.006287177522884629,
+        -0.0038762370620574194
+      ],
+      "heuristic": [
+        -0.003369924293048915,
+        0.008186091155422875
+      ]
+    },
+    "bySeed": [
+      {
+        "seed": 53,
+        "mean": 0.7292849323825488,
+        "heuristic": 0.16951973474583304,
+        "blind": 0.16987652797121078,
+        "masked": 0.1751784484259962,
+        "rules": 0.1681724429088621
+      },
+      {
+        "seed": 54,
+        "mean": 0.7292849323825488,
+        "heuristic": 0.16951973474583304,
+        "blind": 0.17393500719145757,
+        "masked": 0.1783624385668034,
+        "rules": 0.1742216512003729
+      },
+      {
+        "seed": 55,
+        "mean": 0.7292849323825488,
+        "heuristic": 0.16951973474583304,
+        "blind": 0.17473645697951726,
+        "masked": 0.17728578642253595,
+        "rules": 0.17318666334970223
+      }
+    ],
+    "byVariant": [
+      {
+        "mask": 1,
+        "rulesKey": "friendlyFire",
+        "games": 10,
+        "positions": 349,
+        "rmse": {
+          "mean": 0.8778320445478728,
+          "heuristic": 0.15553517834819647,
+          "blind": 0.14979730279692755,
+          "masked": 0.14905799495505437,
+          "rules": 0.1451332485591307
+        }
+      },
+      {
+        "mask": 2,
+        "rulesKey": "kamikaze",
+        "games": 10,
+        "positions": 352,
+        "rmse": {
+          "mean": 0.32999982739808204,
+          "heuristic": 0.1255863590387641,
+          "blind": 0.1599594715411867,
+          "masked": 0.1748412014624427,
+          "rules": 0.1553459546453176
+        }
+      },
+      {
+        "mask": 4,
+        "rulesKey": "wrapAround",
+        "games": 10,
+        "positions": 256,
+        "rmse": {
+          "mean": 0.867101080908931,
+          "heuristic": 0.20972295299513988,
+          "blind": 0.18049107938691816,
+          "masked": 0.1777459249279662,
+          "rules": 0.178319068250541
+        }
+      },
+      {
+        "mask": 5,
+        "rulesKey": "friendlyFire+wrapAround",
+        "games": 10,
+        "positions": 374,
+        "rmse": {
+          "mean": 0.8827247446649975,
+          "heuristic": 0.182844152718189,
+          "blind": 0.18685135191170665,
+          "masked": 0.1871681482384556,
+          "rules": 0.18658276362694692
+        }
+      },
+      {
+        "mask": 6,
+        "rulesKey": "kamikaze+wrapAround",
+        "games": 10,
+        "positions": 264,
+        "rmse": {
+          "mean": 0.2367346654937802,
+          "heuristic": 0.14406292000309825,
+          "blind": 0.16600837285209152,
+          "masked": 0.18296980377125968,
+          "rules": 0.16357410617253976
+        }
+      },
+      {
+        "mask": 8,
+        "rulesKey": "doubleDirectionPawns",
+        "games": 10,
+        "positions": 390,
+        "rmse": {
+          "mean": 0.8017172893201545,
+          "heuristic": 0.20770741191594896,
+          "blind": 0.2121075012006608,
+          "masked": 0.21013352244107283,
+          "rules": 0.2099696398925559
+        }
+      },
+      {
+        "mask": 9,
+        "rulesKey": "friendlyFire+doubleDirectionPawns",
+        "games": 10,
+        "positions": 365,
+        "rmse": {
+          "mean": 0.8474714334577027,
+          "heuristic": 0.1935037720327621,
+          "blind": 0.17385537607571042,
+          "masked": 0.17780398365781802,
+          "rules": 0.169059361160999
+        }
+      },
+      {
+        "mask": 10,
+        "rulesKey": "kamikaze+doubleDirectionPawns",
+        "games": 10,
+        "positions": 380,
+        "rmse": {
+          "mean": 0.32268530998440276,
+          "heuristic": 0.09745552244702858,
+          "blind": 0.13106807382648672,
+          "masked": 0.15365593956884116,
+          "rules": 0.12591702344118824
+        }
+      },
+      {
+        "mask": 12,
+        "rulesKey": "wrapAround+doubleDirectionPawns",
+        "games": 10,
+        "positions": 336,
+        "rmse": {
+          "mean": 0.8503418789031907,
+          "heuristic": 0.22987026525493648,
+          "blind": 0.2151824717058588,
+          "masked": 0.21447751894932182,
+          "rules": 0.2133528051574498
+        }
+      },
+      {
+        "mask": 13,
+        "rulesKey": "friendlyFire+wrapAround+doubleDirectionPawns",
+        "games": 10,
+        "positions": 359,
+        "rmse": {
+          "mean": 0.8537644905022984,
+          "heuristic": 0.16504176127957332,
+          "blind": 0.16600919403467176,
+          "masked": 0.1677633858804327,
+          "rules": 0.16970747428207245
+        }
+      },
+      {
+        "mask": 14,
+        "rulesKey": "kamikaze+wrapAround+doubleDirectionPawns",
+        "games": 10,
+        "positions": 354,
+        "rmse": {
+          "mean": 0.4257132755731887,
+          "heuristic": 0.10372676351458,
+          "blind": 0.12436190414693905,
+          "masked": 0.14177091118676835,
+          "rules": 0.12051981284047554
+        }
+      },
+      {
+        "mask": 16,
+        "rulesKey": "jumpPawns",
+        "games": 10,
+        "positions": 328,
+        "rmse": {
+          "mean": 0.8342804673268974,
+          "heuristic": 0.17085244439043434,
+          "blind": 0.18622405288044333,
+          "masked": 0.18319665320295228,
+          "rules": 0.18384923378398124
+        }
+      },
+      {
+        "mask": 17,
+        "rulesKey": "friendlyFire+jumpPawns",
+        "games": 10,
+        "positions": 299,
+        "rmse": {
+          "mean": 0.8565063880363865,
+          "heuristic": 0.19404742965948757,
+          "blind": 0.16714427136283783,
+          "masked": 0.16811470782495755,
+          "rules": 0.1653453155877476
+        }
+      },
+      {
+        "mask": 18,
+        "rulesKey": "kamikaze+jumpPawns",
+        "games": 10,
+        "positions": 369,
+        "rmse": {
+          "mean": 0.5214944623997184,
+          "heuristic": 0.1307379902159023,
+          "blind": 0.16415606723202977,
+          "masked": 0.1662208911049114,
+          "rules": 0.16079885093783183
+        }
+      },
+      {
+        "mask": 20,
+        "rulesKey": "wrapAround+jumpPawns",
+        "games": 10,
+        "positions": 297,
+        "rmse": {
+          "mean": 0.8721869426814935,
+          "heuristic": 0.2080690768664282,
+          "blind": 0.18736389467023162,
+          "masked": 0.18544397093467513,
+          "rules": 0.1878720297896055
+        }
+      },
+      {
+        "mask": 21,
+        "rulesKey": "friendlyFire+wrapAround+jumpPawns",
+        "games": 10,
+        "positions": 367,
+        "rmse": {
+          "mean": 0.8933637034415808,
+          "heuristic": 0.20069724912490505,
+          "blind": 0.20928788637900192,
+          "masked": 0.20822136817984058,
+          "rules": 0.21661098022890687
+        }
+      },
+      {
+        "mask": 22,
+        "rulesKey": "kamikaze+wrapAround+jumpPawns",
+        "games": 10,
+        "positions": 349,
+        "rmse": {
+          "mean": 0.520014833025715,
+          "heuristic": 0.12801788197584574,
+          "blind": 0.17530852038422257,
+          "masked": 0.17872782653626793,
+          "rules": 0.17094751208658654
+        }
+      },
+      {
+        "mask": 24,
+        "rulesKey": "doubleDirectionPawns+jumpPawns",
+        "games": 10,
+        "positions": 335,
+        "rmse": {
+          "mean": 0.8052917831532096,
+          "heuristic": 0.1543683591732365,
+          "blind": 0.15068615485915882,
+          "masked": 0.15128102285452646,
+          "rules": 0.1482825027735868
+        }
+      },
+      {
+        "mask": 25,
+        "rulesKey": "friendlyFire+doubleDirectionPawns+jumpPawns",
+        "games": 10,
+        "positions": 330,
+        "rmse": {
+          "mean": 0.798984465211121,
+          "heuristic": 0.17195647575007572,
+          "blind": 0.1883893092455553,
+          "masked": 0.19034744029983358,
+          "rules": 0.18858377559950662
+        }
+      },
+      {
+        "mask": 26,
+        "rulesKey": "kamikaze+doubleDirectionPawns+jumpPawns",
+        "games": 10,
+        "positions": 344,
+        "rmse": {
+          "mean": 0.34945865641408896,
+          "heuristic": 0.117529687957137,
+          "blind": 0.1257234164543023,
+          "masked": 0.14294469881768132,
+          "rules": 0.1258312775335229
+        }
+      },
+      {
+        "mask": 28,
+        "rulesKey": "wrapAround+doubleDirectionPawns+jumpPawns",
+        "games": 10,
+        "positions": 347,
+        "rmse": {
+          "mean": 0.8579469776786265,
+          "heuristic": 0.1823623967894839,
+          "blind": 0.1713653087874621,
+          "masked": 0.17121516338642243,
+          "rules": 0.17450058943693197
+        }
+      },
+      {
+        "mask": 29,
+        "rulesKey": "friendlyFire+wrapAround+doubleDirectionPawns+jumpPawns",
+        "games": 10,
+        "positions": 334,
+        "rmse": {
+          "mean": 0.9025701636243976,
+          "heuristic": 0.19248860484681557,
+          "blind": 0.18827660643212454,
+          "masked": 0.18861796339176426,
+          "rules": 0.19004292780051493
+        }
+      },
+      {
+        "mask": 30,
+        "rulesKey": "kamikaze+wrapAround+doubleDirectionPawns+jumpPawns",
+        "games": 10,
+        "positions": 377,
+        "rmse": {
+          "mean": 0.4939004583830768,
+          "heuristic": 0.1640045411202216,
+          "blind": 0.15866226670277,
+          "masked": 0.17357169161600305,
+          "rules": 0.16025287983293798
+        }
+      }
+    ]
+  },
+  "unseen": {
+    "games": 80,
+    "positions": 2490,
+    "rmse": {
+      "mean": 0.6943050785442005,
+      "heuristic": 0.11665604015844688,
+      "blind": 0.15499763053583424,
+      "masked": 0.1688594805131031,
+      "rules": 0.15922119066117627
+    },
+    "rulesMinusBaseline95": {
+      "blind": [
+        0.0008659600702666803,
+        0.00780258705192835
+      ],
+      "masked": [
+        -0.014310270444821305,
+        -0.004690349324501325
+      ],
+      "heuristic": [
+        0.029257659921122545,
+        0.0572054109244792
+      ]
+    },
+    "bySeed": [
+      {
+        "seed": 53,
+        "mean": 0.6943050785442002,
+        "heuristic": 0.1166560401584468,
+        "blind": 0.15102411381960054,
+        "masked": 0.16665840188481695,
+        "rules": 0.15645103407873223
+      },
+      {
+        "seed": 54,
+        "mean": 0.6943050785442002,
+        "heuristic": 0.1166560401584468,
+        "blind": 0.15513229981490753,
+        "masked": 0.1678210823741728,
+        "rules": 0.16151093532276586
+      },
+      {
+        "seed": 55,
+        "mean": 0.6943050785442002,
+        "heuristic": 0.1166560401584468,
+        "blind": 0.15874030053616156,
+        "masked": 0.1720512536118965,
+        "rules": 0.15966043459025345
+      }
+    ],
+    "byVariant": [
+      {
+        "mask": 3,
+        "rulesKey": "friendlyFire+kamikaze",
+        "games": 10,
+        "positions": 268,
+        "rmse": {
+          "mean": 0.747327693130867,
+          "heuristic": 0.11093195981154953,
+          "blind": 0.1687737591570446,
+          "masked": 0.17804519116121245,
+          "rules": 0.16327741706049653
+        }
+      },
+      {
+        "mask": 7,
+        "rulesKey": "friendlyFire+kamikaze+wrapAround",
+        "games": 10,
+        "positions": 285,
+        "rmse": {
+          "mean": 0.6831885109296822,
+          "heuristic": 0.1251601864978427,
+          "blind": 0.15264117462190832,
+          "masked": 0.16639356978009168,
+          "rules": 0.15725589921596805
+        }
+      },
+      {
+        "mask": 11,
+        "rulesKey": "friendlyFire+kamikaze+doubleDirectionPawns",
+        "games": 10,
+        "positions": 347,
+        "rmse": {
+          "mean": 0.7320089265679103,
+          "heuristic": 0.10782735759448463,
+          "blind": 0.15166894981720971,
+          "masked": 0.16574521950657034,
+          "rules": 0.15656062039752675
+        }
+      },
+      {
+        "mask": 15,
+        "rulesKey": "friendlyFire+kamikaze+wrapAround+doubleDirectionPawns",
+        "games": 10,
+        "positions": 311,
+        "rmse": {
+          "mean": 0.5985045452208789,
+          "heuristic": 0.13572093790386255,
+          "blind": 0.1831946698403095,
+          "masked": 0.2027610884869823,
+          "rules": 0.19217850659727453
+        }
+      },
+      {
+        "mask": 19,
+        "rulesKey": "friendlyFire+kamikaze+jumpPawns",
+        "games": 10,
+        "positions": 304,
+        "rmse": {
+          "mean": 0.655960033009766,
+          "heuristic": 0.08998061925480466,
+          "blind": 0.12111825104813115,
+          "masked": 0.13114217184739918,
+          "rules": 0.12594200357407756
+        }
+      },
+      {
+        "mask": 23,
+        "rulesKey": "friendlyFire+kamikaze+wrapAround+jumpPawns",
+        "games": 10,
+        "positions": 282,
+        "rmse": {
+          "mean": 0.8069706485606815,
+          "heuristic": 0.14474437842640026,
+          "blind": 0.17376913560015536,
+          "masked": 0.18978922193846906,
+          "rules": 0.18772478732778836
+        }
+      },
+      {
+        "mask": 27,
+        "rulesKey": "friendlyFire+kamikaze+doubleDirectionPawns+jumpPawns",
+        "games": 10,
+        "positions": 324,
+        "rmse": {
+          "mean": 0.5799732784311139,
+          "heuristic": 0.10834545642147123,
+          "blind": 0.13025262827495684,
+          "masked": 0.14939983988091937,
+          "rules": 0.13019653452221963
+        }
+      },
+      {
+        "mask": 31,
+        "rulesKey": "friendlyFire+kamikaze+wrapAround+doubleDirectionPawns+jumpPawns",
+        "games": 10,
+        "positions": 369,
+        "rmse": {
+          "mean": 0.7304102394358883,
+          "heuristic": 0.10652123716733757,
+          "blind": 0.15315233521563348,
+          "masked": 0.16193422341397354,
+          "rules": 0.15345183082042366
+        }
+      }
+    ]
+  }
+}
