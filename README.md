@@ -42,7 +42,9 @@ node scripts/compare-openings.js     # All 31 variants
 
 I don’t know yet. In two earlier tests against my original search engine, the hybrid won five variant games and lost two. I stopped the other 69 after 30 moves apiece. I’d originally counted those as draws. I also found that 141 of the 281 validation positions had identical inputs in training. [Here’s what I got wrong.](docs/experiment-log.md#a-correction-to-the-may-results)
 
-I’m setting up [an experiment](docs/variant-dataset.md) to see whether it can play Friendly fire and Kamikaze together if it’s only seen them separately. I have to leave eight variants out of training to do this. Otherwise I could accidentally teach it both rules by letting the pawns move backwards as well.
+This time I’ve generated [95,808 positions from 2,840 games](docs/variant-dataset.md) to see whether a network can play Friendly fire and Kamikaze together if I teach it the two rules separately. I had to leave eight variants out of training. Otherwise I could give the game away just by letting the pawns move backwards as well.
+
+I haven’t trained the new network yet. I did catch [a pawn and a knight taking two different routes to the same board](docs/variant-dataset.md#how-a-pawn-and-a-knight-gave-me-the-same-position).
 
 ## What’s in the engine?
 

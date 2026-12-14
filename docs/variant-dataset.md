@@ -6,7 +6,35 @@ There’s a small catch. If I leave that one variant out of training, I can stil
 
 The [first experiment](../experiments/friendly-fire-kamikaze.json) leaves out **all eight** combinations containing both rules. The other 23 go into training. I’ve left ordinary chess out altogether.
 
-## See which games we’re going to play
+## The first 2,840 games
+
+On December 14, 2026, I finished generating **95,808 positions**. I haven’t trained a network on them yet.
+
+| File | Variants | Games | Positions kept | What I’ll use it for |
+| --- | ---: | ---: | ---: | --- |
+| `train.jsonl` | 23 | 2,300 | 77,558 | Fit the weights |
+| `validation.jsonl` | 23 | 230 | 7,905 | Choose the model and settings |
+| `familiar.jsonl` | 23 | 230 | 7,855 | Test on new games under familiar rules |
+| `unseen.jsonl` | 8 | 80 | 2,490 | Test on combinations the network never saw |
+| **Total** | **31 distinct** | **2,840** | **95,808** | |
+
+Of the 2,840 games, 1,238 ended in checkmate. I stopped the other 1,602 after 44 half-moves. I can still use those positions because I have a score from a two-ply search for each one. I don’t need to pretend the games ended in a draw.
+
+After skipping the openings I had 97,357 labelled positions. I threw out 1,539 repeats within individual files and another 10 positions from `familiar.jsonl` where the pieces had turned up on the same squares in training under different rules. After filtering, no two files shared a board.
+
+I’ll leave both test sets alone until I’ve picked the model. The familiar set gives me a comparison. If the network does badly on both sets, I’d have a hard time blaming the new rules.
+
+The numbers in the [game links](../src/challenges.js) add up. Friendly fire is 1, Kamikaze 2, Wrap around 4, Two-way pawns 8 and Jump pawns 16. The eight unseen variants are **3, 7, 11, 15, 19, 23, 27 and 31**.
+
+## How a pawn and a knight gave me the same position
+
+In [one of the training games](https://www.jasonwillems.com/chaos-chess/?replay=14.g2g3.e7e6.g3g2.f8h2), White played g3 and then put the pawn back on g2. In [one of the test games](https://www.jasonwillems.com/chaos-chess/?replay=30.g1f3.e7e6.f3g1.f8h2), White did the same thing with the knight on g1.
+
+Black played e6 both times, then sent the bishop off the left edge of the board to take the pawn on h2. Kamikaze took care of the bishop.
+
+It’s White’s turn again. The only difference in the 842 inputs is the very last one. In the second game [Jump pawns](rules.md#jump-pawns) is switched on. When I hide the five rule inputs from the network, the two examples are identical. I kept the training example and dropped the other one.
+
+## Try a short run
 
 Run these commands from the repo root with Node.js 20 or newer.
 
@@ -16,20 +44,7 @@ make dataset-smoke
 node scripts/variant-dataset.js verify --smoke
 ```
 
-The plan prints the settings and the variant numbers. The short run plays 154 six-ply games, two per variant in each applicable split. It checks the files with a one-ply teacher and a separate seed. It’s useful for finding bugs. I wouldn’t train a serious opponent on it.
-
-The short run goes in `ml/experiments/friendly-fire-kamikaze-smoke/`. The full run has its own directory and the following budget.
-
-| File | Variants | Games per variant | Total | Purpose |
-| --- | ---: | ---: | ---: | --- |
-| `train.jsonl` | 23 | 100 | 2,300 | Fit the weights |
-| `validation.jsonl` | 23 | 10 | 230 | Choose the model and settings |
-| `familiar.jsonl` | 23 | 10 | 230 | Test on new games under familiar rules |
-| `unseen.jsonl` | 8 | 10 | 80 | Test on combinations the network never saw |
-
-I’ll leave both test sets alone until I’ve picked the model. The familiar set gives me a comparison. If the network does badly on both sets, I’d have a hard time blaming the new rules.
-
-The numbers in the [game links](../src/challenges.js) add up. Friendly fire is 1, Kamikaze 2, Wrap around 4, Two-way pawns 8 and Jump pawns 16. The eight unseen variants are **3, 7, 11, 15, 19, 23, 27 and 31**.
+The plan prints the settings and the variant numbers. The short run plays 154 six-ply games, two per variant in each applicable split. It uses a one-ply teacher, a separate seed and its own directory under `ml/experiments/friendly-fire-kamikaze-smoke/`. It’s useful for finding bugs. I wouldn’t train a serious opponent on it.
 
 ## Generate the full dataset
 
@@ -38,7 +53,9 @@ node scripts/variant-dataset.js build
 node scripts/variant-dataset.js verify
 ```
 
-The full run can take hours. To stop, press Ctrl+C. Run the same build command again to pick up from the last complete game. Each game has its own seed. I can replay game 93 without having to play the first 92.
+I used Node.js 20.19.0 on an M1 Pro. The first 46 games took 13 minutes. I reused those games and the remaining 2,794 took just under 12 hours including export and verification. The files and checkpoints took up 233 MiB.
+
+To stop, press Ctrl+C. Run the same build command again to pick up from the last complete game. Each game has its own seed. I can replay game 93 without having to play the first 92.
 
 - The first four half-moves are random legal moves. I skip those positions when exporting. Otherwise I’d have 2,840 examples of the starting position.
 - Variant Search plays the one-ply heuristic in 80% of the games and a random opponent in the rest. Each opponent plays both colours equally often. Each game gets a fresh opening.
@@ -73,5 +90,11 @@ The [build script](../scripts/variant-dataset.js) writes `plan.json` before the 
 `games.jsonl` lists the players, game IDs, seeds, rules, results and moves. Take a row’s `source.gameId`, look it up there and append the `replay` value to `?replay=` in the game URL. The position at `source.ply` is the one the teacher evaluated before that move.
 
 Verification reconstructs the retained positions from the moves, checks their inputs and target calculation, and checks for overlapping positions and missing variants. It also compares SHA-256 checksums for all five JSONL files. It doesn’t repeat the teacher search. The build writes `manifest.json` only after verification succeeds.
+
+To compare your files with [the December run](../experiments/friendly-fire-kamikaze.sha256), use the same Node version and default configuration, then run this from the repo root.
+
+```sh
+shasum -a 256 -c experiments/friendly-fire-kamikaze.sha256
+```
 
 The four position files go straight into the [value trainer](../scripts/train-value-model-torch.py) using `--train` and `--validation` for the first two. The older `make export-dataset` command reshuffles positions and belongs to the [earlier experiments](training.md).
