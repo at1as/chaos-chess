@@ -8,6 +8,8 @@ I was curious what Stockfish would make of this. It quite reasonably considers i
 
 So I wrote a chess engine with five optional rules, generated 1,407 positions from 40 games and trained a [small neural network](assets/models/variant-ml-hybrid-v1.json) in [PyTorch](scripts/train-value-model-torch.py) to estimate who’s ahead. My alpha-beta search uses the same network in all 31 variants.
 
+I picked the rules for each game at random. When I [went back and counted](docs/ml-status.md#which-variants-did-it-see), I’d missed nine variants. One was Friendly fire on its own. Naturally, that’s the default.
+
 [Play Chaos Chess](https://www.jasonwillems.com/chaos-chess/) · [How the AI works](docs/how-the-ai-works.md) · [Train a model](docs/training.md) · [Experiment log](docs/experiment-log.md)
 
 ## Does the network pay any attention to the rules?
@@ -40,6 +42,8 @@ node scripts/compare-openings.js     # All 31 variants
 
 I don’t know yet. In two earlier tests against my original search engine, the hybrid won five variant games and lost two. I stopped the other 69 after 30 moves apiece. I’d originally counted those as draws. I also found that 141 of the 281 validation positions had identical inputs in training. [Here’s what I got wrong.](docs/experiment-log.md#a-correction-to-the-may-results)
 
+Next I’d like to see [whether it can play Friendly fire and Kamikaze together](docs/ml-roadmap.md) if it’s only seen them separately.
+
 ## What’s in the engine?
 
 - **[Search](src/computer-engines.js)** uses iterative deepening, alpha-beta pruning and a transposition table. I use the same engine to [generate games](scripts/selfplay.js) and, with a separate search budget, to score the positions for training.
@@ -48,9 +52,18 @@ I don’t know yet. In two earlier tests against my original search engine, the 
 
 I’ve also tried teaching the engine [which move to consider first](scripts/train-policy-model-torch.py), [how the search scores are distributed across moves](scripts/train-policy-distill-torch.py) and [which of two moves it should prefer](scripts/train-policy-pairwise-torch.py). Every millisecond spent asking the network for advice is a millisecond I could have spent searching.
 
+I asked both evaluators [how bad it was to take my own queen](docs/ai-architecture.md). They disagreed by about a queen.
+
 ## The game
 
-[![Chaos Chess with five rule switches beside the board and ML Hybrid selected](assets/chaos-chess-screenshot.png)](https://www.jasonwillems.com/chaos-chess/)
+<a href="https://www.jasonwillems.com/chaos-chess/">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/chaos-chess-screenshot.png">
+    <img src="assets/chaos-chess-demo.gif" alt="Chaos Chess with five rule switches beside the board. White takes its own queen, then tries a knight move across the edge of the board.">
+  </picture>
+</a>
+
+[Watch the demo (WebM)](assets/chaos-chess-demo.webm) · [Play Black after the knight jumps from a3 to h5](https://www.jasonwillems.com/chaos-chess/?play=5.b1a3.g8f6.a3h5)
 
 You can change one rule at a time or turn on [all five at once](https://www.jasonwillems.com/chaos-chess/?play=31). Turn them all off and you can play Stockfish.
 
@@ -71,7 +84,9 @@ With Python 3 installed, run `make serve` and open [localhost:8000](http://local
 - `make test` runs the Node.js tests, including a check that each of the 365 puzzles has exactly one solution.
 - `make check` checks the JavaScript and Python files.
 - `make benchmark-sweep` plays two short games with the engines switching sides. It takes a few seconds.
-- `python3 scripts/browser-smoke.py` tests the running site with Python Playwright and Chrome.
+- `python3 scripts/browser-smoke.py` tests the running site in Chrome. Install the Python bindings with `python3 -m pip install playwright==1.58.0` in a virtual environment.
+
+[Pull requests](.github/workflows/checks.yml) run the syntax checks and Node tests, then start a local server for the Chrome tests.
 
 The daily puzzle follows your local date. The sequence repeats after 365 days. A shared puzzle link specifies the date. Game links contain the rules and moves, up to 256 moves per side. Two-player games use one board.
 
