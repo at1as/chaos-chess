@@ -1,6 +1,7 @@
 .DEFAULT_GOAL := help
 
 PORT ?= 8000
+EXPERIMENT ?= experiments/friendly-fire-kamikaze.json
 
 .PHONY: help serve test check selfplay benchmark benchmark-sweep export-dataset export-policy-dataset export-policy-distill-dataset export-candidate-score-dataset export-pairwise-policy-dataset train-value train-value-torch train-policy-torch train-policy-distill-torch train-policy-pairwise-torch eval-value setup-torch
 
@@ -10,6 +11,8 @@ help:
 		'  make serve          Start a local web server on port $(PORT)' \
 		'  make test           Test the rules, puzzles and AI' \
 		'  make check          Check JavaScript and Python syntax' \
+		'  make dataset-plan   Show the 2.0 holdout and game counts' \
+		'  make dataset-smoke  Build and verify a short run of all 31 variants' \
 		'  make selfplay       Generate a small self-play dataset' \
 		'  make export-dataset Build train/validation value datasets' \
 		'  make export-policy-dataset Build train/validation policy datasets' \
@@ -38,6 +41,13 @@ test:
 check:
 	@for file in src/*.js scripts/*.js tests/*.js; do node --check "$$file" || exit 1; done
 	PYTHONPYCACHEPREFIX="$${TMPDIR:-/tmp}/chaos-chess-pycache" python3 -m py_compile scripts/*.py
+
+.PHONY: dataset-plan dataset-smoke
+dataset-plan:
+	@node scripts/variant-dataset.js plan --config "$(EXPERIMENT)"
+
+dataset-smoke:
+	node scripts/variant-dataset.js build --config "$(EXPERIMENT)" --smoke
 
 selfplay:
 	node scripts/selfplay.js

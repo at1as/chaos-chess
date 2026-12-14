@@ -8,6 +8,7 @@ coverage/
 assets/*.mov
 ml/datasets/*.jsonl
 ml/datasets/*.json
+ml/experiments/
 ml/benchmarks/*.json
 ml/models/*.json
 ml/models/*.pt

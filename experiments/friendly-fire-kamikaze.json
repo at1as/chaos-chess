@@ -1,0 +1,9 @@
+{
+  "seed": "chaos-chess-holdout-01",
+  "holdout": ["friendlyFire", "kamikaze"],
+  "gamesPerVariant": { "train": 100, "validation": 10, "test": 10 },
+  "openingPlies": 4,
+  "maxPlies": 44,
+  "teacherDepth": 2,
+  "opponents": ["heuristic", "heuristic", "heuristic", "heuristic", "random"]
+}
