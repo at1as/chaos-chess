@@ -1,5 +1,11 @@
 # Experiment Log
 
+## December 14, 2026 · Friendly fire and Kamikaze
+
+I generated [2,840 games](variant-dataset.md#the-first-2840-games) and set aside all 80 games where both rules were in effect. That gives me 2,490 positions to test whether the network can put the two rules together. I have 77,558 positions to train on, 7,905 for validation and 7,855 for a second test under familiar rules.
+
+I found [ten test positions](variant-dataset.md#how-a-pawn-and-a-knight-gave-me-the-same-position) that would have slipped past a check for identical inputs. The board was the same, but the rules had changed. I removed them before exporting the files. Training is next.
+
 ## A correction to the May results
 
 I originally counted every game that hit the move limit as a draw. In the two exp5 confirmation runs, 71 out of 80 games were still in progress when I stopped them after 60 half-moves. The hybrid won seven and lost two. Four games used classic rules, including two of the wins. That leaves five wins, two losses and 69 unfinished games on variants.

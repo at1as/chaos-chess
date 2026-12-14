@@ -235,7 +235,8 @@ function playGame(config) {
 
   while (game.analysis.status === "active" && ply < config.maxPlies) {
     const turn = game.state.turn;
-    const bot = turn === "w" ? config.whiteBot : config.blackBot;
+    const opening = ply < (config.openingPlies || 0);
+    const bot = opening ? "random" : (turn === "w" ? config.whiteBot : config.blackBot);
     const sideOptions = turn === "w" ? (config.whiteOptions || {}) : (config.blackOptions || {});
     const decision = chooseMove(bot, game, {
       ...sideOptions,
@@ -243,7 +244,7 @@ function playGame(config) {
       moveTime: config.moveTime,
       maxDepth: config.maxDepth
     });
-    const teacherDecision = config.teacherBot ? chooseMove(config.teacherBot, game, {
+    const teacherDecision = !opening && config.teacherBot ? chooseMove(config.teacherBot, game, {
       ...(config.teacherOptions || {}),
       randomFn: config.randomFn,
       moveTime: Number(config.teacherOptions && config.teacherOptions.moveTime) || config.moveTime,
@@ -340,6 +341,7 @@ module.exports = {
   restoreState,
   serializeDecision,
   serializeState,
+  simpleMoveToUci,
   ensureParentDir,
   featureSchema: features.featureSchema
 };

@@ -1,5 +1,9 @@
 # Training and benchmarking
 
+For the experiment on unseen rule combinations, [unpack the games included in the repo](variant-dataset.md#use-the-games-in-this-repo). Pass `ml/experiments/friendly-fire-kamikaze/train.jsonl` and `ml/experiments/friendly-fire-kamikaze/validation.jsonl` to the value trainer with `--train` and `--validation`. Save `familiar.jsonl` and `unseen.jsonl` for testing.
+
+The commands below reproduce the earlier approach, which splits individual positions at random.
+
 Run these commands from the repo root with Node.js 20 or newer and Python 3. Generated games, datasets, models and reports go under `ml/`. Repeating a command with the same output paths replaces the previous run. The game loads its own [copy of the weights](../assets/models/variant-ml-hybrid-v1.json).
 
 ## Try the engine first
