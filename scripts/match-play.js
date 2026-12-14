@@ -3,8 +3,8 @@
 const {performance} = require("node:perf_hooks");
 const {ChessGame} = require("../src/engine.js");
 const {simpleMoveToUci} = require("./ai-common.js");
-const {maskFor, playMove, encodeGame} = require("../src/challenges.js");
-const {chooseHeuristicMove, expandMoveCandidates, searchPosition} = require("../src/computer-engines.js");
+const {playMove, encodeGame} = require("../src/challenges.js");
+const {chooseHeuristicMove, expandMoveCandidates, repetitionKey, searchPosition} = require("../src/computer-engines.js");
 
 // Only checkmate and stalemate end a game under the site's rules. A threefold
 // repetition is a benchmark stop, just like reaching the ply limit.
@@ -14,12 +14,7 @@ function completedScore(wins, losses, draws) {
 }
 
 function positionKey({state, analysis}) {
-  const {w, b} = state.castlingRights;
-  const board = state.board.map(p => !p ? "." : p.color === "w" ? p.type.toUpperCase() : p.type).join("");
-  // A double step only changes the position if en passant is actually legal.
-  const ep = state.enPassant && analysis.legalMoves.some(move => move.isEnPassant)
-    ? state.enPassant : null;
-  return JSON.stringify([board, state.turn, w.k, w.q, b.k, b.q, maskFor(state.rules), ep]);
+  return repetitionKey(state, analysis);
 }
 
 function matchStatus(game, visits, maxPlies) {
@@ -65,6 +60,7 @@ function playMatch(config) {
     const white = turn === "w";
     const options = {
       ...(white ? config.whiteOptions : config.blackOptions),
+      positionCounts: config.repetitionAware ? visits : undefined,
       moveTime: config.moveTime, maxDepth: config.maxDepth, randomFn: config.randomFn
     };
     const start = performance.now();

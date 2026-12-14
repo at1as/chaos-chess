@@ -12,9 +12,10 @@ const {completedScore, matchStatus, playMatch} = require("./match-play.js");
 
 const root = path.resolve(__dirname, "..");
 const modelDir = path.join(root, "ml/experiments/friendly-fire-kamikaze-models");
-const pilotDir = path.join(root, "ml/experiments/normal-pilot-v1");
+const pilotDir = path.join(root, "ml/experiments/normal-pilot-v2");
 const modes = ["rules", "blind", "masked"];
 const settings = {moveTime: 600, maxPlies: 120, modelBlendWeight: 0.10};
+const repetitionAware = true;
 
 // Four familiar Kamikaze openings. Each of the other three optional rules is
 // present twice. Keep the training seed fixed across the six games in a block.
@@ -50,7 +51,7 @@ function play(job, pair) {
   const white = job.side === "w";
   const candidate = candidateOptions(pair, job.mode);
   const result = playMatch({
-    ...settings, gameId: job.gameId, rules: rulesFor(job.mask), opening: job.opening,
+    ...settings, repetitionAware, gameId: job.gameId, rules: rulesFor(job.mask), opening: job.opening,
     whiteBot: white ? "hybrid" : "search", blackBot: white ? "search" : "hybrid",
     whiteOptions: white ? candidate : {}, blackOptions: white ? {} : candidate
   });
@@ -126,7 +127,7 @@ function run(command, dir) {
       "../src/engine", "../src/computer-engines", "../src/challenges", "../src/position-encoder"]) {
       hash.update(fs.readFileSync(path.join(__dirname, file + ".js")));
     }
-    const plan = {settings, jobs, node: process.version, source: hash.digest("hex"),
+    const plan = {settings, repetitionAware, jobs, node: process.version, source: hash.digest("hex"),
       models: training.runs.map(({file, sha256}) => ({file, sha256}))};
     fs.mkdirSync(dir, {recursive: true});
     if (!fs.readdirSync(dir).length) write(planFile, plan);
@@ -173,7 +174,7 @@ if (require.main === module) {
   if (extra.length || !["plan", "run", "verify"].includes(command)) {
     throw new Error("Use plan, run or verify with an optional output directory.");
   }
-  if (command === "plan") console.log(JSON.stringify({settings, jobs: schedule()}, null, 2));
+  if (command === "plan") console.log(JSON.stringify({settings, repetitionAware, jobs: schedule()}, null, 2));
   else run(command, out || pilotDir);
 }
 

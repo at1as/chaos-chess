@@ -612,8 +612,13 @@
     for (index = 0; index < candidates.length; index += 1) {
       nextState = engine.applyMove(state, candidates[index].move, candidates[index].promotion);
       nextAnalysis = engine.analyzeState(nextState);
-      score = evaluateState(nextState, perspectiveColor, nextAnalysis, 1);
-      score += moveBonus(candidates[index].move, candidates[index].promotion, nextAnalysis, state.rules);
+      if (options && options.positionCounts && nextAnalysis.status === "active" &&
+          options.positionCounts.get(repetitionKey(nextState, nextAnalysis)) >= 2) {
+        score = 0;
+      } else {
+        score = evaluateState(nextState, perspectiveColor, nextAnalysis, 1);
+        score += moveBonus(candidates[index].move, candidates[index].promotion, nextAnalysis, state.rules);
+      }
 
       if (!bestCandidate || score > bestScore) {
         bestCandidate = candidates[index];
@@ -657,7 +662,7 @@
     return piece.color === "w" ? piece.type.toUpperCase() : piece.type;
   }
 
-  function stateKey(state) {
+  function stateKey(state, epKey) {
     var boardKey = "";
     var index;
     var rules = state.rules;
@@ -672,7 +677,7 @@
       state.castlingRights.w.q ? "1" : "0",
       state.castlingRights.b.k ? "1" : "0",
       state.castlingRights.b.q ? "1" : "0",
-      state.enPassant ? engine.coordToAlgebraic(state.enPassant.x, state.enPassant.y) : "-",
+      epKey,
       rules.friendlyFire ? "1" : "0",
       rules.kamikaze ? "1" : "0",
       rules.wrapAround ? "1" : "0",
@@ -680,6 +685,17 @@
       rules.jumpPawns ? "1" : "0",
       boardKey
     ].join("|");
+  }
+
+  // Only an en passant capture that can legally be played distinguishes positions.
+  function repetitionKey(state, analysis) {
+    var ep = state.enPassant;
+    if (ep && !(analysis || engine.analyzeState(state)).legalMoves.some(function (move) {
+      return move.isEnPassant;
+    })) {
+      ep = null;
+    }
+    return stateKey(state, ep ? [ep.x, ep.y, ep.pawnX, ep.pawnY, ep.color].join(",") : "-");
   }
 
   function createSearchTimeoutError() {
@@ -983,6 +999,9 @@
       maxDepth: resolveMaxDepth(candidateCount, options),
       nodes: 0,
       transposition: new Map(),
+      // The caller has counted the current position. Never mutate the game log.
+      positionCounts: options && options.positionCounts ? new Map(options.positionCounts) : null,
+      rootBonus: 0,
       leafEvaluator: leafEvaluator,
       modelBlendWeight: Math.max(0, Math.min(1, blendWeight)),
       orderingEvaluator: orderingEvaluator,
@@ -1030,9 +1049,44 @@
   }
 
   function alphaBeta(state, depth, alpha, beta, context, ply) {
+    var counts = context.positionCounts;
+    var ep = state.enPassant;
     var key;
-    var cached;
+    var visitKey;
+    var seen;
     var analysis;
+
+    checkSearchBudget(context);
+    if (!counts) {
+      key = stateKey(state, ep ? engine.coordToAlgebraic(ep.x, ep.y) : "-");
+      return searchNode(state, depth, alpha, beta, context, ply, key);
+    }
+
+    if (ep) analysis = engine.analyzeState(state);
+    visitKey = repetitionKey(state, analysis);
+    seen = counts.get(visitKey) || 0;
+    if (seen >= 2 && (analysis || engine.analyzeState(state)).status === "active") {
+      return 0;
+    }
+
+    // An internal score depends on the whole path. Only static evaluations can
+    // be shared across lines, after checking for repetition on this path.
+    if (depth <= 0) {
+      // The network sees the raw en passant square even if no capture is legal.
+      key = ep ? visitKey + "|" + ep.x + ep.y : visitKey;
+      return searchNode(state, depth, alpha, beta, context, ply, key, analysis);
+    }
+    counts.set(visitKey, seen + 1);
+    try {
+      return searchNode(state, depth, alpha, beta, context, ply, null, analysis);
+    } finally {
+      if (seen) counts.set(visitKey, seen);
+      else counts.delete(visitKey);
+    }
+  }
+
+  function searchNode(state, depth, alpha, beta, context, ply, key, analysis) {
+    var cached;
     var candidates;
     var index;
     var nextState;
@@ -1040,34 +1094,21 @@
     var childScore;
     var maximizing = state.turn === context.rootColor;
 
-    checkSearchBudget(context);
-    key = stateKey(state);
-    cached = context.transposition.get(key);
+    cached = key && context.transposition.get(key);
 
     if (cached && cached.depth >= depth) {
-      return cached.score;
+      return cached.score + context.rootBonus;
     }
 
-    analysis = engine.analyzeState(state);
+    analysis = analysis || engine.analyzeState(state);
 
-    if (depth <= 0 || analysis.status !== "active") {
-      bestScore = evaluateLeafState(state, context, analysis);
-      context.transposition.set(key, {
-        depth: depth,
-        score: bestScore
-      });
-      return bestScore;
+    if (depth > 0 && analysis.status === "active") {
+      candidates = orderCandidates(state, expandMoveCandidates(state), null, context, ply);
     }
-
-    candidates = orderCandidates(state, expandMoveCandidates(state), null, context, ply);
-
-    if (candidates.length === 0) {
+    if (!candidates || candidates.length === 0) {
       bestScore = evaluateLeafState(state, context, analysis);
-      context.transposition.set(key, {
-        depth: depth,
-        score: bestScore
-      });
-      return bestScore;
+      if (key) context.transposition.set(key, {depth: depth, score: bestScore});
+      return bestScore + context.rootBonus;
     }
 
     bestScore = maximizing ? -Infinity : Infinity;
@@ -1099,10 +1140,7 @@
       }
     }
 
-    context.transposition.set(key, {
-      depth: depth,
-      score: bestScore
-    });
+    if (key) context.transposition.set(key, {depth: depth, score: bestScore});
     return bestScore;
   }
 
@@ -1151,6 +1189,7 @@
     var nextState;
     var nextAnalysis;
     var score;
+    var bonus;
     var bestSelection;
     var leafEvaluator;
     var orderingEvaluator;
@@ -1190,13 +1229,17 @@
           checkSearchBudget(context);
           nextState = engine.applyMove(state, orderedCandidates[candidateIndex].move, orderedCandidates[candidateIndex].promotion);
           nextAnalysis = engine.analyzeState(nextState);
-          score = alphaBeta(nextState, depth - 1, -Infinity, Infinity, context, 1);
-          score += moveBonus(
+          bonus = moveBonus(
             orderedCandidates[candidateIndex].move,
             orderedCandidates[candidateIndex].promotion,
             nextAnalysis,
             state.rules
           );
+          // Put the bonus on ordinary leaves so even a repetition several
+          // plies ahead stays neutral when the first move gives check or wraps.
+          if (context.positionCounts) context.rootBonus = bonus;
+          score = alphaBeta(nextState, depth - 1, -Infinity, Infinity, context, 1);
+          if (!context.positionCounts) score += bonus;
           scoredCandidates.push({
             candidate: orderedCandidates[candidateIndex],
             score: score
@@ -1471,6 +1514,7 @@
     SearchVariantEngine: SearchVariantEngine,
     ModelVariantEngine: ModelVariantEngine,
     parseUciMove: parseUciMove,
+    repetitionKey: repetitionKey,
     expandMoveCandidates: expandMoveCandidates,
     evaluateState: evaluateState,
     createPolicyModelEvaluator: createPolicyModelEvaluator,

@@ -46,12 +46,12 @@ function report(dir) {
     return {...job, status, winner, plies, replay};
   });
   const distinctReplays = new Set(games.map(game => game.replay)).size;
-  return {settings, node: plan.node, source: plan.source, models: plan.models,
+  return {settings, repetitionAware: plan.repetitionAware, node: plan.node, source: plan.source, models: plan.models,
     ...results, pairsFinished: countPairs(records), distinctReplays, depths, games};
 }
 
 if (require.main === module) {
-  const dir = process.argv[2] || path.join(__dirname, "../ml/experiments/normal-pilot-v1");
+  const dir = process.argv[2] || path.join(__dirname, "../ml/experiments/normal-pilot-v2");
   console.log(JSON.stringify(report(dir), null, 2));
 }
 
