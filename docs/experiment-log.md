@@ -1,5 +1,33 @@
 # Experiment Log
 
+## How much time does the network cost?
+
+**December 14, 2026.** On Black’s 30th move in one of the c4 games, Variant Search wanted to push a pawn from c5 to c3. It took 441 ms to decide. I made it call the network 2,053 times and ignore every answer. Same move, same score, same 2,966 nodes. Now it took 635 ms.
+
+Normal gives you 600 ms. In this position, just asking the network was enough to put a three-ply search over budget. When I let the network have its usual 10% say, Black wanted to play Rb2 instead. That took 674 ms.
+
+I picked six turns from each of the [16 games at depth three](#what-if-both-players-look-three-half-moves-ahead), three for White and three for Black. I restored the position and its history each time. Each player got three attempts on each board, with the clock off. I rotated who went first and took the median time. All timings are from Node.js on an Apple M1 Pro.
+
+| Three half-moves ahead | Time for 96 boards | Extra time | Within 600 ms | Different move from Variant Search |
+| --- | ---: | ---: | ---: | ---: |
+| Variant Search | 102.60 s | — | 51 | — |
+| Call the network, ignore the answer | 138.35 s | 34.84% | 42 | 0 |
+| ML Hybrid | 138.77 s | 35.25% | 42 | 30 |
+
+At zero weight I got the same move, score and node count on every board. Giving the network a vote changed 30 moves and added just over four tenths of a second across the whole set. Calling it in the first place added nearly 36 seconds.
+
+I also divided the hybrid’s time by the search time on each board separately. The median increase was **55.9%**. In the last third of the games, the median increase was 106%. Most of those searches were quick to begin with, so they count for less in the total time.
+
+Of the 51 boards Variant Search managed in 600 ms, the same nine went over budget with the network at either weight. That gives me a sense of how often a three-ply search might run out of time on these boards. It doesn’t tell me which games the network cost me.
+
+### Where did the time go?
+
+I timed the evaluation separately on all 1,521 turns after the openings. With the legal moves already available, the handwritten evaluation took **0.65 µs** per position. The network took **93.2 µs**, including **6.3 µs** to encode the board. As a cross-check, dividing the extra time at zero weight by 371,407 calls gives 96.3 µs per call.
+
+The [first layer](../src/computer-engines.js) multiplies all 842 inputs by a weight for each of 64 hidden units. On these boards, only 19.4 inputs were nonzero on average. The most I found on any turn was 41. I’d try skipping the zeroes and check that I still get the same scores and moves.
+
+[Raw timings and results](../experiments/results/friendly-fire-kamikaze-v1/overhead-depth3.json) · [Run the benchmark](training.md#time-the-network-on-the-same-boards)
+
 ## What if both players look three half-moves ahead?
 
 **December 14, 2026.** ML Hybrid won three games and lost eight [at Normal](#was-it-the-opening-or-wrap-around). I took away the clock, gave both players the same search depth and played the same 16 games again. This time it won five and lost six.

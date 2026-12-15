@@ -135,6 +135,26 @@ With the clock off, three games can run at a time. The runner saves each game as
 
 In the report, `vsNormal.transitions` counts how each result at Normal changed at depth three, from ML Hybrid’s side. `vsNormal.scoredInBoth` compares the scores for the openings, rules and colours that finished under both settings. A repetition or a game still going at move 120 drops out of both sides of that comparison.
 
+## Time the network on the same boards
+
+This uses the [16 saved games](../experiments/results/friendly-fire-kamikaze-v1/depth3-wrap.json) and `rules-55.json` from [the training run](variant-results.md#repeat-the-experiment). The runner checks the model against the checksum in the game report. You can skip playing the games again.
+
+```sh
+node --max-old-space-size=464 --max-semi-space-size=16 scripts/measure-overhead.js
+node scripts/report-overhead.js > ml/experiments/overhead-depth3/report.json
+```
+
+Run this on an otherwise quiet machine. It times one search at a time and saves each position in `ml/experiments/overhead-depth3/`. Use the same command to resume. To take fresh timings, pass a new directory to both scripts and direct the output of the second command there too.
+
+I measured two things separately.
+
+1. **Scoring a position.** I took every turn after the four opening half-moves. I timed the handwritten evaluation with legal moves already available, the board encoder alone and the network including the encoder. I discarded two warm-up passes and used the median of six passes through all 1,521 turns.
+2. **Choosing a move.** I divided each game after the opening into six equal parts and picked a turn near the middle of each. I alternated colours, so each game contributed three turns per side. I replayed each game up to that turn to restore the board and repetition counts.
+
+On each of those 96 boards I ran Variant Search, the network at 0% and ML Hybrid at 10%. All three searched three half-moves deep without a clock. At 0% the engine still calls the network and discards its answer. I checked that the move, score and node count matched Variant Search. At 10% the network can change which branches the engine explores.
+
+After a warm-up search in each mode, I timed each mode three times per board, rotating the order so each went first, second and last once. The report keeps the raw milliseconds. `medianRatio` takes the median of the 96 per-board time ratios. `totalRatio` adds the median times for all 96 boards first, then divides. The latter gives longer searches more weight.
+
 ## Other experiments
 
 These use the teacher-labelled `ml/datasets/selfplay.jsonl` from the two batches above.
