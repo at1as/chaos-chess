@@ -119,6 +119,22 @@ The report counts colour pairs separately for each set of rules. For each game, 
 
 The [older games](experiment-log.md#what-happened-to-the-13-unfinished-games) predate the change to how the search scores mate. You can still verify their saved moves. Playing the openings again uses the current search.
 
+## Give both players three half-moves
+
+At Normal, ML Hybrid and Variant Search each get 600 ms. To see what happens when they look equally far ahead, I turned off the clock and gave both players three half-moves on every turn. That’s my move, your reply and my next move.
+
+The runner checks the openings, colours, rules, Node version and model checksums against the [16 Normal games](../experiments/results/friendly-fire-kamikaze-v1/normal-wrap.json). You need the same six model files and Node.js 20.19.0. Only the rules-aware network from seed 55 plays. The earlier search logs are optional.
+
+```sh
+node --max-old-space-size=112 --max-semi-space-size=5 scripts/match-pilot.js depth3
+node scripts/match-pilot.js verify ml/experiments/depth3-wrap
+node scripts/report-match-pilot.js ml/experiments/depth3-wrap > ml/experiments/depth3-wrap/report.json
+```
+
+With the clock off, three games can run at a time. The runner saves each game as it finishes. Run the first command again to resume. Verification rejects any move where the engine fell back to the heuristic or finished at a different depth.
+
+In the report, `vsNormal.transitions` counts how each result at Normal changed at depth three, from ML Hybrid’s side. `vsNormal.scoredInBoth` compares the scores for the openings, rules and colours that finished under both settings. A repetition or a game still going at move 120 drops out of both sides of that comparison.
+
 ## Other experiments
 
 These use the teacher-labelled `ml/datasets/selfplay.jsonl` from the two batches above.

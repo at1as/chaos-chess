@@ -1,5 +1,45 @@
 # Experiment Log
 
+## What if both players look three half-moves ahead?
+
+**December 14, 2026.** ML Hybrid won three games and lost eight [at Normal](#was-it-the-opening-or-wrap-around). I took away the clock, gave both players the same search depth and played the same 16 games again. This time it won five and lost six.
+
+Both runs produced 11 checkmates. Only seven games finished in both.
+
+| Result | Normal, 600 ms | Depth three |
+| --- | ---: | ---: |
+| ML Hybrid wins | 3 | 5 |
+| Variant Search wins | 8 | 6 |
+| Threefold repetitions | 2 | 4 |
+| Still playing at move 120 | 3 | 1 |
+| Openings and rules that finished in both colours | 4 of 8 | 4 of 8 |
+
+On those seven starts, matching the opening, rules and the hybrid’s colour, **the hybrid went from 2–5 to 3–4**. Two losses became wins and one win became a loss. If I insist on both colours finishing in both runs, I’m down to two pairs. At depth three Black won all four of those games.
+
+Here’s where the results changed. Each cell gives ML Hybrid’s result at Normal followed by its result at depth three. I left Kamikaze and Jump pawns on throughout. The same network trained with the rules and seed 55 supplied 10% of the hybrid’s evaluation.
+
+| Opening | Wrap on, White | Wrap on, Black | Wrap off, White | Wrap off, Black |
+| --- | --- | --- | --- | --- |
+| 1. c4 e5 2. Nc3 Nf6 | Loss → Win | Loss → Repeat | Limit → Repeat | Win → Limit |
+| 1. Nf3 d5 2. g3 Nc6 | Limit → Win | Limit → Loss | Loss → Loss | Loss → Repeat |
+| 1. d4 Nf6 2. Nf3 g6 | Loss → Loss | Loss → Win | Repeat → Win | Loss → Repeat |
+| 1. e4 c5 2. Nf3 d6 | Win → Loss | Repeat → Loss | Loss → Loss | Win → Win |
+
+All 1,521 decisions after the opening reached depth three. In every game the first move that differed came by move five. On each of those turns the player at Normal had finished a two-ply search. Both engines got to look further ahead in the opening. Later on, both lost the chance to look four half-moves ahead.
+
+### Where did the network actually change a move?
+
+Take the two d4 games with Wrap around. With the clock off, I swapped colours and got exactly the same moves up to **5…b5**. White has a knight on c4. I went back to that position and asked both engines to score the two moves they’d played.
+
+| White’s sixth move | Variant Search | ML Hybrid |
+| --- | ---: | ---: |
+| Na5 | **−84** | −84.6 |
+| Ne3 | −86 | **−75.4** |
+
+The network changed White’s mind. White lost both games. I’d need more openings before concluding that the network plays better at equal depth, or that the time spent evaluating it explains the losses at Normal.
+
+[Normal games](../experiments/results/friendly-fire-kamikaze-v1/normal-wrap.json) · [Depth-three games and matched scores](../experiments/results/friendly-fire-kamikaze-v1/depth3-wrap.json) · [Run the comparison](training.md#give-both-players-three-half-moves)
+
 ## Was it the opening or Wrap around?
 
 **December 14, 2026.** Four of the seven games that [ran out of moves](#what-happened-to-the-13-unfinished-games) started **1. d4 Nf6 2. Nf3 g6**. I’d given each opening its own set of rules, which made it rather difficult to blame the opening.

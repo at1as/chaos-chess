@@ -10,6 +10,10 @@ const {expandMoveCandidates} = require("../src/computer-engines.js");
 const {decodeGame, playMove} = require("../src/challenges.js");
 const {inputsForPlan, checkPlan, verifyGame, summarize, tally} = require("./match-pilot.js");
 
+function finished({status}) {
+  return ["checkmate", "stalemate", "bareKings"].includes(status);
+}
+
 function countPairs(records) {
   const pairs = new Map();
   for (const {job, summary} of records) {
@@ -17,7 +21,7 @@ function countPairs(records) {
     if (!pairs.has(key)) pairs.set(key, {});
     const pair = pairs.get(key);
     assert.ok(!(job.side in pair), "Duplicate colour for " + job.gameId);
-    pair[job.side] = ["checkmate", "stalemate", "bareKings"].includes(summary.status);
+    pair[job.side] = finished(summary);
   }
   const counts = {both: 0, one: 0, neither: 0};
   for (const {w, b} of pairs.values()) {
@@ -25,6 +29,33 @@ function countPairs(records) {
     counts[w && b ? "both" : w || b ? "one" : "neither"]++;
   }
   return counts;
+}
+
+// The overall scores can cover different games. Count changes from the
+// hybrid's perspective and score the same starts, including the same colour.
+function compareWithNormal(records, baseline, limits) {
+  const transitions = {};
+  const normal = [];
+  const fixed = [];
+  function outcome(game, side) {
+    if (game.status === "checkmate") return game.winner === side ? "win" : "loss";
+    return finished(game) ? "draw" : game.status;
+  }
+  assert.equal(records.length, baseline.games.length);
+  for (const [i, record] of records.entries()) {
+    const {job, summary} = record;
+    const previous = baseline.games[i];
+    assert.equal(job.gameId, previous.gameId);
+    const from = outcome(previous, job.side);
+    const to = outcome(summary, job.side);
+    const row = transitions[from] ||= {};
+    row[to] = (row[to] || 0) + 1;
+    if (finished(previous) && finished(summary)) {
+      normal.push({job, summary: previous});
+      fixed.push(record);
+    }
+  }
+  return {transitions, scoredInBoth: {normal: tally(normal, baseline.settings), fixed: tally(fixed, limits)}};
 }
 
 // Check legal moves on the boards that actually occurred. These are individual
@@ -81,6 +112,10 @@ function report(dir) {
     pairsByMask: Object.fromEntries([18, 22].map(mask => [mask, countPairs(records.filter(r => r.job.mask === mask))])),
     audit: games.map(auditGame)
   };
+  if (input.baseline) {
+    comparison.baselineSha256 = input.baselineSha256;
+    comparison.vsNormal = compareWithNormal(records, input.baseline, settings);
+  }
   const extension = parent && {
     parentSha256: input.parentSha256,
     previouslyCapped: tally(records.filter((r, i) => parent.games[i].status === "moveLimit"), settings),
@@ -98,4 +133,4 @@ if (require.main === module) {
   console.log(JSON.stringify(report(dir), null, 2));
 }
 
-module.exports = {countPairs, auditGame};
+module.exports = {countPairs, auditGame, compareWithNormal};

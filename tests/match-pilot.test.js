@@ -5,7 +5,7 @@ const {decodeGame, maskFor, playMove, rulesFor} = require("../src/challenges.js"
 const {completedScore, matchStatus, playMatch, positionKey} = require("../scripts/match-play.js");
 const {schedule, settings, candidateOptions, verifyGame, summarize, inputsForPlan, wrapInputs,
   checkPlan, tally} = require("../scripts/match-pilot.js");
-const {countPairs, auditGame} = require("../scripts/report-match-pilot.js");
+const {countPairs, auditGame, compareWithNormal} = require("../scripts/report-match-pilot.js");
 
 test("the initial position counts, the second appearance plays on and the third stops", () => {
   const cycle = ["g1f3", "g8f6", "f3g1", "f6g8"];
@@ -88,6 +88,38 @@ test("the Wrap around comparison crosses the same four openings with both colour
   }
 });
 
+test("the fixed-depth run changes only the search budget and pins the Normal reference", () => {
+  const timed = wrapInputs();
+  const settings = {...timed.settings, maxDepth: 3, moveTime: 0};
+  const input = inputsForPlan({settings});
+  const {baseline, baselineSha256} = input;
+  assert.deepEqual(input.jobs, timed.jobs);
+  assert.deepEqual(input.openings, timed.openings);
+  assert.deepEqual(input.settings, settings);
+  const plan = {settings, jobs: timed.jobs, baselineSha256, repetitionAware: true,
+    node: baseline.node, models: baseline.models};
+  checkPlan(plan, input);
+  for (const change of [{settings: {...settings, moveTime: 600}}, {settings: {...settings, maxDepth: 2}},
+    {baselineSha256: "changed"}, {models: []}, {node: "different"}, {repetitionAware: false}]) {
+    const changed = {...plan, ...change};
+    assert.throws(() => checkPlan(changed, inputsForPlan(changed)));
+  }
+});
+
+test("the depth comparison scores only starts that finish under both budgets", () => {
+  const row = (gameId, side, status, winner = null) => ({gameId, side, status, winner});
+  const baseline = {settings, games: [row("a", "b", "checkmate", "w"), row("b", "w", "bareKings"),
+    row("c", "w", "checkmate", "w"), row("d", "b", "moveLimit")]};
+  const records = [row("a", "b", "checkmate", "b"), row("b", "w", "stalemate"),
+    row("c", "w", "repetition"), row("d", "b", "checkmate", "w")].map(job => ({job, summary: job}));
+  const result = compareWithNormal(records, baseline, settings);
+  assert.deepEqual(result.transitions, {loss: {win: 1}, draw: {draw: 1}, win: {repetition: 1}, moveLimit: {loss: 1}});
+  assert.equal(result.scoredInBoth.normal.games, 2);
+  assert.equal(result.scoredInBoth.normal.score, 0.25);
+  assert.equal(result.scoredInBoth.fixed.score, 0.75);
+  assert.throws(() => compareWithNormal(records.slice().reverse(), baseline, settings));
+});
+
 test("masking keeps the actual board rules intact and passes the right perspective", () => {
   const {state} = decodeGame("14");
   const pair = {rules: (s, side) => [maskFor(s.rules), side], blind: () => "blind"};
@@ -106,6 +138,13 @@ test("the pilot replays saved moves and rejects stale jobs, false scores and inc
     ({uci, turn: i % 2 ? "b" : "w", ms: 120, nodes: 100, depth: 2}));
   const record = {job, summary: result.summary, moves};
   verifyGame(record, job);
+  const fixed = {...settings, moveTime: 0, maxDepth: 3};
+  const fixedMoves = moves.map(move => ({...move, depth: 3, fallback: null}));
+  verifyGame({...record, moves: fixedMoves}, job, fixed);
+  for (const bad of [{depth: 2}, {depth: 4}, {fallback: "heuristic"}]) {
+    const invalid = [{...fixedMoves[0], ...bad}, ...fixedMoves.slice(1)];
+    assert.throws(() => verifyGame({...record, moves: invalid}, job, fixed), /Incomplete fixed-depth/);
+  }
   assert.throws(() => verifyGame(record, {...job, seed: 55}), /Wrong game/);
   assert.throws(() => verifyGame({...record, summary: {...record.summary, winner: "w"}}, job), /mismatch/);
   assert.throws(() => verifyGame({...record, moves: moves.slice(0, -1)}, job), /mismatch/);
@@ -163,6 +202,18 @@ function checkReplays(pilot) {
     }
     assert.deepEqual(pilot.audit, pilot.games.map(auditGame));
   }
+  if (limits.maxDepth) {
+    assert.equal(pilot.baselineSha256, input.baselineSha256);
+    assert.deepEqual(pilot.vsNormal, compareWithNormal(records, input.baseline, limits));
+    for (const role of ["hybrid", "search"]) {
+      const moves = pilot.games.reduce((sum, g) => {
+        const count = g.plies - g.opening.length;
+        const asWhite = (role === "hybrid") === (g.side === "w");
+        return sum + (asWhite ? Math.ceil(count / 2) : Math.floor(count / 2));
+      }, 0);
+      assert.deepEqual(pilot.depths[role], {[limits.maxDepth]: moves});
+    }
+  }
   const searched = pilot.games.reduce((n, g, i) => n + g.plies - input.openings[i].length, 0);
   if (extension) {
     assert.equal(extension.parentSha256, input.parentSha256);
@@ -218,4 +269,17 @@ test("the Normal comparison replays under both masks and takes the first mate in
   assert.equal(before[154], "g5f5");
   assert.equal(after.replay, [...before.slice(0, 154), "g5f6"].join("."));
   assert.equal(after.status, "checkmate");
+});
+
+test("the fixed run replays all 16 starts and reports the seven scored under both budgets", () => {
+  const fixed = require("../experiments/results/friendly-fire-kamikaze-v1/depth3-wrap.json");
+  const normal = require("../experiments/results/friendly-fire-kamikaze-v1/normal-wrap.json");
+  assert.equal(fixed.repetitionAware, true);
+  assert.equal(fixed.node, normal.node);
+  assert.deepEqual(fixed.settings, {...normal.settings, moveTime: 0, maxDepth: 3});
+  checkReplays(fixed);
+  const both = fixed.vsNormal.scoredInBoth;
+  assert.deepEqual([both.normal.wins, both.normal.losses], [2, 5]);
+  assert.deepEqual([both.fixed.wins, both.fixed.losses], [3, 4]);
+  assert.ok(fixed.audit.every(game => game.missedMates.length === 0));
 });

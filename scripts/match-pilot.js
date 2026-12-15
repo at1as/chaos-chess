@@ -5,6 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const {createHash} = require("node:crypto");
 const {isDeepStrictEqual} = require("node:util");
+const {Worker, workerData, parentPort} = require("node:worker_threads");
 const {ChessGame} = require("../src/engine.js");
 const {bareKings} = require("../src/computer-engines.js");
 const {encodeGame, playMove, rulesFor} = require("../src/challenges.js");
@@ -16,6 +17,8 @@ const modelDir = path.join(root, "ml/experiments/friendly-fire-kamikaze-models")
 const pilotDir = path.join(root, "ml/experiments/normal-pilot-v2");
 const extendedDir = path.join(root, "ml/experiments/normal-pilot-v3");
 const wrapDir = path.join(root, "ml/experiments/normal-wrap");
+const depthDir = path.join(root, "ml/experiments/depth3-wrap");
+const normalReport = path.join(root, "experiments/results/friendly-fire-kamikaze-v1/normal-wrap.json");
 const previousReport = path.join(root, "experiments/results/friendly-fire-kamikaze-v1/normal-pilot-repetition.json");
 const modes = ["rules", "blind", "masked"];
 const settings = {moveTime: 600, maxPlies: 120, modelBlendWeight: 0.10};
@@ -60,6 +63,19 @@ function wrapInputs() {
   }
   return {jobs, openings: jobs.map(job => job.opening),
     settings: {...settings, maxPlies: 240, bareKingsDraw: true, comparison: "wrap"}};
+}
+
+function depthInputs() {
+  const input = wrapInputs();
+  const bytes = fs.readFileSync(normalReport);
+  const baseline = JSON.parse(bytes);
+  const jobs = baseline.games.map(({status, winner, plies, replay, ...job}) => job);
+  if (!baseline.repetitionAware || !isDeepStrictEqual(baseline.settings, input.settings) ||
+      !isDeepStrictEqual(jobs, input.jobs)) {
+    throw new Error("Expected the matched 16 Normal games");
+  }
+  return {...input, settings: {...input.settings, moveTime: 0, maxDepth: 3},
+    baseline, baselineSha256: createHash("sha256").update(bytes).digest("hex")};
 }
 
 function candidateOptions(pair, mode) {
@@ -110,14 +126,17 @@ function inputs(extend) {
 }
 
 function inputsForPlan(plan) {
+  if (plan.settings.maxDepth !== undefined) return depthInputs();
   return plan.settings.comparison === "wrap" ? wrapInputs() : inputs(Boolean(plan.parentSha256));
 }
 
 function checkPlan(plan, input) {
+  const reference = input.baseline || input.parent;
   if (!isDeepStrictEqual(plan.jobs, input.jobs) || !isDeepStrictEqual(plan.settings, input.settings) ||
       (input.settings.comparison === "wrap" && plan.repetitionAware !== true) ||
-      plan.parentSha256 !== input.parentSha256 || (input.parent && (!plan.repetitionAware ||
-        plan.node !== input.parent.node || !isDeepStrictEqual(plan.models, input.parent.models)))) {
+      plan.baselineSha256 !== input.baselineSha256 || plan.parentSha256 !== input.parentSha256 ||
+      (reference && (!plan.repetitionAware || plan.node !== reference.node ||
+        !isDeepStrictEqual(plan.models, reference.models)))) {
     throw new Error("Unexpected pilot schedule, parent or models");
   }
 }
@@ -150,6 +169,9 @@ function verifyGame(record, job, limits = settings, opening = job.opening) {
   }
   for (const uci of opening) advance(uci);
   for (const move of moves) {
+    if (limits.maxDepth && (move.depth !== limits.maxDepth || move.fallback !== null)) {
+      throw new Error("Incomplete fixed-depth search in " + job.gameId);
+    }
     if (move.turn !== game.state.turn || !Number.isFinite(move.ms) || move.ms < 0 ||
         !Number.isInteger(move.depth) || move.depth < 0 || !Number.isInteger(move.nodes) || move.nodes < 0) {
       throw new Error("Invalid search record in " + job.gameId);
@@ -193,25 +215,41 @@ function write(file, data) {
   fs.renameSync(file + ".tmp", file);
 }
 
-function run(command, dir) {
+// Independent games can share the CPU only when neither player has a clock.
+function playFixed(job, limits, training) {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(__filename, {workerData: {job, limits, training}});
+    let record;
+    worker.once("message", result => { record = result; });
+    worker.once("error", reject);
+    worker.once("exit", code => {
+      if (code || !record) reject(new Error("No result for " + job.gameId));
+      else resolve(record);
+    });
+  });
+}
+
+async function run(command, dir) {
   const read = file => JSON.parse(fs.readFileSync(file, "utf8"));
   const building = command !== "verify";
   const planFile = path.join(dir, "plan.json");
   const reportFile = path.join(dir, "results.json");
-  const input = building
+  const input = command === "depth3" ? depthInputs() : building
     ? (command === "wrap" ? wrapInputs() : inputs(command === "extend"))
     : inputsForPlan(read(planFile));
-  const {jobs, settings: limits, parentSha256} = input;
+  const {jobs, settings: limits, parentSha256, baselineSha256} = input;
+  let training;
   let pairs;
   if (building) {
-    const training = read(path.join(modelDir, "training.json"));
+    training = read(path.join(modelDir, "training.json"));
     pairs = loadModels(modelDir, training);
     const hash = createHash("sha256");
     for (const file of ["match-pilot", "match-play", "ai-common", "evaluate-variants",
       "../src/engine", "../src/computer-engines", "../src/challenges", "../src/position-encoder"]) {
       hash.update(fs.readFileSync(path.join(__dirname, file + ".js")));
     }
-    const plan = {settings: limits, ...(parentSha256 ? {parentSha256} : {}), repetitionAware,
+    const plan = {settings: limits, ...(parentSha256 ? {parentSha256} : {}),
+      ...(baselineSha256 ? {baselineSha256} : {}), repetitionAware,
       jobs, node: process.version, source: hash.digest("hex"),
       models: training.runs.map(({file, sha256}) => ({file, sha256}))};
     checkPlan(plan, input);
@@ -222,7 +260,8 @@ function run(command, dir) {
   const saved = read(planFile);
   checkPlan(saved, input);
   const records = [];
-  for (const [i, job] of jobs.entries()) {
+  let completed = 0;
+  async function processGame(i, job) {
     const opening = input.openings[i];
     const file = path.join(dir, job.gameId + ".json");
     const fresh = building && !fs.existsSync(file);
@@ -231,22 +270,28 @@ function run(command, dir) {
       if (bavail * bsize < 5 * 2 ** 30) throw new Error("Less than 5 GiB free. Resume after freeing disk space.");
       const pair = pairs.find(p => p.seed === job.seed);
       if (!pair) throw new Error("Missing model pair for seed " + job.seed);
-      const record = play(job, pair, limits, opening);
+      const record = limits.maxDepth ? await playFixed(job, limits, training) : play(job, pair, limits, opening);
       verifyGame(record, job, limits, opening);
       write(file, record);
     }
     const record = read(file);
     verifyGame(record, job, limits, opening);
-    records.push(record);
+    records[i] = record;
+    completed++;
     if (fresh) {
       const {bavail, bsize} = fs.statfsSync(dir);
       const {status, winner, plies} = record.summary;
       const peak = Math.ceil(process.resourceUsage().maxRSS / 1024);
       const free = (bavail * bsize / 2 ** 30).toFixed(2);
-      console.log(new Date().toISOString(), records.length + "/" + jobs.length, job.gameId,
+      console.log(new Date().toISOString(), completed + "/" + jobs.length, job.gameId,
         status, winner || "-", plies, "plies", record.moves.length, "new, peak", peak, "MiB, free", free, "GiB");
     }
   }
+  const queue = jobs.entries();
+  const concurrency = building && limits.maxDepth ? 3 : 1;
+  await Promise.all(Array.from({length: concurrency}, async () => {
+    for (const [i, job] of queue) await processGame(i, job);
+  }));
   const report = summarize(records, limits);
   if (building) write(reportFile, report);
   if (!isDeepStrictEqual(report, read(reportFile))) throw new Error("Results disagree with the saved games");
@@ -254,13 +299,17 @@ function run(command, dir) {
   console.log("Verified", records.length, "games in", dir);
 }
 
-if (require.main === module) {
+if (require.main === module && parentPort) {
+  const {job, limits, training} = workerData;
+  const pair = loadModels(modelDir, training).find(p => p.seed === job.seed);
+  parentPort.postMessage(play(job, pair, limits, job.opening));
+} else if (require.main === module) {
   const [command = "plan", out, ...extra] = process.argv.slice(2);
-  if (extra.length || !["plan", "run", "extend", "wrap", "verify"].includes(command)) {
-    throw new Error("Use plan, run, extend, wrap or verify with an optional output directory.");
+  if (extra.length || !["plan", "run", "extend", "wrap", "depth3", "verify"].includes(command)) {
+    throw new Error("Use plan, run, extend, wrap, depth3 or verify with an optional output directory.");
   }
   if (command === "plan") console.log(JSON.stringify({settings, repetitionAware, jobs: schedule()}, null, 2));
-  else run(command, out || ({extend: extendedDir, wrap: wrapDir}[command] || pilotDir));
+  else run(command, out || ({extend: extendedDir, wrap: wrapDir, depth3: depthDir}[command] || pilotDir));
 }
 
 module.exports = {settings, schedule, candidateOptions, verifyGame, summarize, inputs, wrapInputs, inputsForPlan, checkPlan, tally};
