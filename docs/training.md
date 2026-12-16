@@ -238,6 +238,33 @@ In the report, `inputComparison.matched` compares the hybrid’s scores on start
 
 I resample the eight openings with replacement 10,000 times. Each draw keeps both colours, both input settings and all variants for that opening together. I recalculate the matched difference for each sample with at least one scored pair and take the middle 95%. This measures sensitivity to the choice of opening with the same model and variants. In `byOpening`, `differenceWithout` gives the matched difference with just that opening left out.
 
+## Test a friendly capture
+
+The [128 pairs](../experiments/friendly-fire-tactics.json) are composed positions. I started with a rook behind its own pawn, an enemy king on the same file and a piece that could take the pawn. I tried different placements of the remaining pieces, keeping the ones where moving one enemy piece switched the solution. I used the mate sequences to pick the pairs. The networks had no say in which ones made the cut.
+
+Each pair lists the common pieces, then the square and piece to add when the capture wins (`win`) or loses (`loss`). For instance, `brd1` puts a black rook on d1. Both boards use the same side to move, rules and two candidate moves. There’s no castling or en passant at the start. Each of the eight held-out variants has eight pairs where the king changes squares and eight where a rook does. I rotated alternate pairs and swapped colours, so each player gets half the problems.
+
+I missed something in the first pass. Under Kamikaze a game starts with 32 pieces and loses two at a time. I’d given 72 pairs an odd number. I added the same enemy pawn to both boards in each of those pairs and reran the proofs. Two of those pawns needed a different file. A pawn can’t get past an opposing pawn on its file, since any pawn that captures disappears. The verifier checks both conditions now. I haven’t reconstructed complete games leading to these positions.
+
+To [check the solutions](../scripts/tactical-positions.js) and recalculate the totals from the [saved scores](../experiments/results/friendly-fire-kamikaze-v1/tactics.json), all you need is Node.
+
+```sh
+node --test tests/tactical-positions.test.js
+```
+
+To run the [evaluation](../scripts/evaluate-tactics.js) from scratch, use the [unpacked dataset and trained models](variant-results.md#repeat-the-experiment) from the previous experiment.
+
+```sh
+node --max-old-space-size=112 --max-semi-space-size=5 scripts/evaluate-tactics.js > ml/experiments/tactics.json
+```
+
+The script checks all 256 starting positions and 512 resulting boards for duplicates and overlap with training or validation. It compares the piece planes from the side to move, ignoring rule flags. It verifies the archived weight checksums before inference.
+
+* `proof.replies` gives a mating move for each defence after the solution. The verifier also tries every other first move, including underpromotions, and rejects any second mate in one or two. `punishment` gives an immediate mate after the wrong choice, if one exists. Every losing friendly capture has one.
+* `staticScores` lists the score after taking the pawn first, then the score after the alternative. Higher is better for the original player. `rules55` and `masked55` use the same weights. `blind55` was trained without the flags. A tie gets no credit. `both` requires the right choice on both boards.
+* `higherAfterWinningCapture` compares the two positions after the same capture. `betterMargin` counts pairs where the capture gained ground on the alternative when it worked. These are weaker tests than actually switching moves.
+* `played` records the move each two-ply engine selected from **all** legal moves. `changed` counts changes in the network’s two-move preference for seed 55. `changedMove` counts changes in the hybrid’s actual move.
+
 ## Other experiments
 
 These use the teacher-labelled `ml/datasets/selfplay.jsonl` from the two batches above.

@@ -4,7 +4,7 @@ Suppose I teach it to play Friendly fire and Kamikaze separately. Will it work o
 
 In Friendly fire I can take my own pawn to get it out of the way. Add Kamikaze and I also lose the piece I took it with. [Here goes a bishop.](https://www.jasonwillems.com/chaos-chess/?play=3.f1e2)
 
-The current engine already knows the bishop disappears. The question is whether the network can tell how bad an idea that was.
+The engine knows the bishop disappears. I [tried 128 pairs of positions](variant-results.md#when-is-it-worth-losing-two-pieces) where losing two pieces wins on one board and gets me mated on the other. The network never got both right.
 
 ## First, change the split
 

@@ -79,9 +79,57 @@ This only tests what happens when I hide the rules from a network trained with t
 
 I went back through all 37,038 turns after the openings. The hybrid could take one of its own pieces on 4,406 turns with the flags and 4,379 without. Variant Search had the option on another 9,163 turns.
 
-**Nobody did it once.** That’s generally sensible when you lose both pieces. But what if taking my own pawn opens a file for my rook and sets up mate just beyond the search depth? I’d like to try those positions directly.
+**Nobody did it once.** That’s generally sensible when you lose both pieces. So I [gave the network a reason to do it](experiment-log.md#when-should-i-take-my-own-pawn).
 
 [Two moves that changed](experiment-log.md#what-happens-when-i-hide-the-rules) · [Games and paired scores](../experiments/results/friendly-fire-kamikaze-v1/unseen-depth2.json) · [Run the matches](training.md#play-the-eight-unseen-variants)
+
+## When is it worth losing two pieces?
+
+I made 128 pairs of positions. On the first board, taking my own pawn is the only way to mate in two. On the second, I’ve moved one enemy piece. Now the same capture gets me mated on the spot, and a different move mates in two.
+
+I gave the network the same two choices on both boards. It scored the position after each move, before the opponent replied. I left out the search and the handwritten evaluation. Getting a pair right means preferring the sacrifice when it wins **and** going the other way when it loses.
+
+| Network from seed 55 | Preferred the winning sacrifice | Avoided the losing sacrifice | Got both right |
+| --- | ---: | ---: | ---: |
+| With the rules | 10/128 | 117/128 | 0/128 |
+| Same weights, five flags set to zero | 11/128 | 117/128 | 0/128 |
+| Trained without the flags | 10/128 | 118/128 | 0/128 |
+
+The network from the matches got **127 of 256 choices right** with the rules. I can get 128 by always declining the sacrifice. Turning the flags off changed [one choice](../experiments/friendly-fire-tactics.json#L40). With the black king on a8 the network now preferred taking its own pawn with the knight. With the king on e7 it already liked that move, which lets Black mate on d1.
+
+I tried the other two training seeds as well. **None of the six networks got a single pair right.**
+
+### Could it tell the difference if I took the pawn for it?
+
+I compared the two scores after the capture. Same pieces left, same player to move. Did the network at least give the winning position a higher score?
+
+| What changed between boards | With the rules | Flags set to zero | Handwritten evaluation |
+| --- | ---: | ---: | ---: |
+| Enemy king | 23/64 | 24/64 | 64/64 |
+| Enemy rook | 38/64 | 39/64 | 37/64 |
+| **Total** | **61/128** | **63/128** | **101/128** |
+
+In the first 64 pairs I’d accidentally given the network a shortcut. Of the two moves, only the right one gave check. My handwritten evaluation explicitly [rewards check](../src/computer-engines.js#L266). It got all 64 comparisons right and still preferred to keep both pieces every time.
+
+So in the other 64 I made sure **both moves gave check on both boards**. The handwritten evaluation tied 17 times in that set. I gave ties no credit. [Here’s how a bishop can get me mated by taking my rook](experiment-log.md#when-should-i-take-my-own-pawn).
+
+### Did the search find the sacrifice?
+
+I gave the engines from the matches the whole board and two half-moves to work with. They could see an immediate reply that mated them. The mate they could deliver themselves was one half-move further away.
+
+| Engine | Found the winning sacrifice | Played the losing sacrifice | Found the other mate in two |
+| --- | ---: | ---: | ---: |
+| Variant Search | 1/128 | 0/128 | 53/128 |
+| Hybrid with rules | 1/128 | 0/128 | 51/128 |
+| Hybrid with flags set to zero | 1/128 | 0/128 | 50/128 |
+
+All three found [the same sacrifice](../experiments/friendly-fire-tactics.json#L43). Black takes his own pawn on d3 with the pawn on e4. That opens the d-file, giving check. White’s only legal reply is to take the rook on d6 with the queen. So even at two half-moves the engine gets to see White’s queen disappear. Black mates with Qe2 on the next move.
+
+The network on its own preferred Ra3 to the sacrifice, with or without the flags. On the second board, where Ra3 actually mates in two, all three engines promoted the d-pawn instead.
+
+These are two variations on a rook behind a pawn. I don’t know how often either comes up in a game. The positions the network scored had six to twelve pieces left. Only 2,472 of the 77,558 positions it trained on were in that range. I’d want to test more tactics before blaming the result on the unfamiliar rules.
+
+[Positions](../experiments/friendly-fire-tactics.json) · [Moves, scores and mating lines](../experiments/results/friendly-fire-kamikaze-v1/tactics.json) · [Run the test](training.md#test-a-friendly-capture)
 
 ## Repeat the experiment
 

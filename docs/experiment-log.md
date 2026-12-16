@@ -1,5 +1,31 @@
 # Experiment Log
 
+## When should I take my own pawn?
+
+**December 16, 2026.** In 256 games the engines had [17,948 chances](variant-results.md#did-anyone-actually-take-their-own-pieces) to take one of their own pieces. They passed on all of them. Fair enough. With Kamikaze on, I’m giving up two pieces.
+
+What if it’s the only way to mate in two?
+
+In [this position](../experiments/friendly-fire-tactics.json#L68) my bishop on a6 can take my own pawn on b7. Both disappear. My rook on b4 is now giving check. Black can take the rook with the bishop on e1. Those two disappear as well.
+
+Where’s Black’s other rook?
+
+* **On c2**, I play **2. Qb7#**. Moving the king instead of taking my rook doesn’t save Black either.
+* **On d1**, the bishop just got out of the way and **I’m in checkmate**. I should have played **1. Qc7+**. After **1…Ka7**, my pawn promotes on b8 with mate.
+
+I asked the network from the matches to score the two choices for White. A higher score is better.
+
+| Black rook | Take my pawn | Play Qc7+ | Take my pawn, flags off | Play Qc7+, flags off |
+| --- | ---: | ---: | ---: | ---: |
+| c2 | −74.77 | 18.00 | −59.85 | 36.01 |
+| d1 | −196.34 | −99.57 | −183.04 | −83.37 |
+
+Moving the rook to d1 knocked about 120 points off the score for taking my pawn. You could almost convince me the network spotted the danger. Then I looked at what it did to Qc7+. That lost about 118 points too.
+
+With two half-moves of search the hybrid played Qh8+ in the first position and Qc7+ in the second. I tried one more half-move on this pair. Now the hybrid could see the mate and got both right, with or without the flags. So did plain search.
+
+[All 128 pairs](variant-results.md#when-is-it-worth-losing-two-pieces) · [Check the solutions](training.md#test-a-friendly-capture)
+
 ## What happens when I hide the rules?
 
 **December 16, 2026.** White is trying to decide whether to push the g-pawn or bring out a knight. My engine gives the pawn move a lead of less than a tenth of a point. Under Kamikaze I [value a pawn at 92](../src/computer-engines.js#L135).
