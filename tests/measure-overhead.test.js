@@ -1,10 +1,26 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {ChessGame} = require("../src/engine.js");
+const {createValueModelEvaluator} = require("../src/computer-engines.js");
 const {playMove, rulesFor} = require("../src/challenges.js");
 const {matchStatus} = require("../scripts/match-play.js");
 const {inputs, positions, order, measure, verifyRow} = require("../scripts/measure-overhead.js");
 const {summarize, median, report, format} = require("../scripts/report-overhead.js");
+
+test("the browser model gives identical sparse and dense scores for every turn of the 16 games", () => {
+  const spec = require("../assets/models/variant-ml-hybrid-v1.json");
+  const {hiddenWeights, hiddenBiases, outputWeights, outputBias} = spec.model;
+  // The general dense evaluator takes a list of layers. Give it exactly
+  // the same one hidden layer as the sparse position evaluator.
+  const dense = createValueModelEvaluator({...spec, model: {
+    modelType: "dense", layerWeights: [hiddenWeights], layerBiases: [hiddenBiases], outputWeights, outputBias
+  }});
+  const sparse = createValueModelEvaluator(spec);
+  const {all} = positions(inputs().report);
+  for (const {state} of all) {
+    for (const side of ["w", "b"]) assert.equal(sparse(state, side), dense(state, side));
+  }
+});
 
 test("six distinct positions per game restore the board, side and full repetition history", () => {
   const {report} = inputs();
@@ -84,4 +100,23 @@ test("the recorded overhead report recomputes from all three timings on all 96 b
   assert.equal(saved.features.width, 842);
   for (const group of saved.byThird) assert.equal(group.positions, 32);
   for (const group of Object.values(saved.byMask)) assert.equal(group.positions, 48);
+});
+
+test("the sparse run preserves every fixed-depth move, score, node count and network call count", () => {
+  const dense = require("../experiments/results/friendly-fire-kamikaze-v1/overhead-depth3.json");
+  const sparse = require("../experiments/results/friendly-fire-kamikaze-v1/overhead-depth3-sparse.json");
+  assert.equal(sparse.plan.inference, "sparse");
+  assert.deepEqual(report(sparse), sparse);
+  for (const key of ["gamesSha256", "model", "settings", "perGame", "rounds"]) {
+    assert.deepEqual(sparse.plan[key], dense.plan[key]);
+  }
+  const withoutTimes = ({ms, ...result}) => result;
+  for (const [i, row] of sparse.rows.entries()) {
+    const previous = dense.rows[i];
+    assert.equal(row.gameId, previous.gameId);
+    assert.equal(row.ply, previous.ply);
+    for (const mode of ["search", "control", "hybrid"]) {
+      assert.deepEqual(withoutTimes(row[mode]), withoutTimes(previous[mode]));
+    }
+  }
 });

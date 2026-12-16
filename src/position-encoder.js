@@ -79,12 +79,7 @@
     return ((7 - y) * 8) + (7 - x);
   }
 
-  function encodeStatePlanes(state, options) {
-    var encoding = options && options.encoding === "canonical" ? "canonical" : "absolute";
-    var planeTemplate = encoding === "canonical" ? CANONICAL_PIECE_PLANES : PIECE_PLANES;
-    var planes = planeTemplate.map(function createPlane() {
-      return emptyPlane();
-    });
+  function visitPieces(state, encoding, visit) {
     var index;
     var piece;
     var encodedIndex;
@@ -103,10 +98,20 @@
       boardIndex = transformIndex(index, state, encoding);
 
       if (encodedIndex !== -1) {
-        planes[encodedIndex][boardIndex] = 1;
+        visit(encodedIndex, boardIndex);
       }
     }
+  }
 
+  function encodeStatePlanes(state, options) {
+    var encoding = options && options.encoding === "canonical" ? "canonical" : "absolute";
+    var planeTemplate = encoding === "canonical" ? CANONICAL_PIECE_PLANES : PIECE_PLANES;
+    var planes = planeTemplate.map(function createPlane() {
+      return emptyPlane();
+    });
+    visitPieces(state, encoding, function setPiece(plane, square) {
+      planes[plane][square] = 1;
+    });
     return planes;
   }
 
@@ -174,6 +179,37 @@
     return encodeStateVector(state, { encoding: "canonical" });
   }
 
+  // All position features are binary. Return the indices of the ones in
+  // vector order so the network sums its weights in exactly the same order.
+  function encodeActiveStateIndices(state, options) {
+    var encoding = options && options.encoding === "canonical" ? "canonical" : "absolute";
+    var active = [];
+    var offset = PIECE_PLANES.length * 64;
+    var rights = encodeCastlingRights(state, options);
+    var rules = encodeRuleFlags(state);
+    var i;
+
+    visitPieces(state, encoding, function addPiece(plane, square) {
+      active.push(plane * 64 + square);
+    });
+    active.sort(function ascending(a, b) { return a - b; });
+
+    if (encoding === "canonical" || state.turn === "w") active.push(offset);
+    offset += 1;
+    for (i = 0; i < rights.length; i++) {
+      if (rights[i]) active.push(offset + i);
+    }
+    offset += rights.length;
+    if (state.enPassant) {
+      active.push(offset + transformIndex(state.enPassant.y * 8 + state.enPassant.x, state, encoding));
+    }
+    offset += 64;
+    for (i = 0; i < rules.length; i++) {
+      if (rules[i]) active.push(offset + i);
+    }
+    return active;
+  }
+
   function encodeState(state, options) {
     var encoding = options && options.encoding === "canonical" ? "canonical" : "absolute";
 
@@ -226,6 +262,7 @@
     encodeCanonicalState: encodeCanonicalState,
     encodeStateVector: encodeStateVector,
     encodeCanonicalStateVector: encodeCanonicalStateVector,
+    encodeActiveStateIndices: encodeActiveStateIndices,
     featureSchema: featureSchema
   };
 }));

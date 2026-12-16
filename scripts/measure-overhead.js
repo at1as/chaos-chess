@@ -11,14 +11,14 @@ const {performance} = require("node:perf_hooks");
 const {ChessGame} = require("../src/engine.js");
 const {playMove, rulesFor} = require("../src/challenges.js");
 const {createValueModelEvaluator, repetitionKey, scoreHeuristicState, searchPosition} = require("../src/computer-engines.js");
-const {encodeCanonicalStateVector} = require("../src/position-encoder.js");
+const {encodeActiveStateIndices} = require("../src/position-encoder.js");
 const {simpleMoveToUci} = require("./ai-common.js");
 const {checkPlan, inputsForPlan} = require("./match-pilot.js");
 const {matchStatus} = require("./match-play.js");
 
 const root = path.resolve(__dirname, "..");
 const source = path.join(root, "experiments/results/friendly-fire-kamikaze-v1/depth3-wrap.json");
-const output = path.join(root, "ml/experiments/overhead-depth3");
+const output = path.join(root, "ml/experiments/overhead-depth3-sparse");
 const digest = file => createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const modes = ["search", "control", "hybrid"];
 const perGame = 6;
@@ -134,9 +134,10 @@ function verifyRow(row, sample) {
 
 // Batch the cheap operations so the timer itself doesn't dominate them.
 function evaluateAll(all, predict) {
+  const encoding = {encoding: "canonical"};
   const operations = {
     heuristic: ({state, analysis}) => scoreHeuristicState(state, state.turn, analysis),
-    encode: ({state}) => encodeCanonicalStateVector(state).length,
+    encode: ({state}) => encodeActiveStateIndices(state, encoding).length,
     network: ({state}) => predict(state, state.turn)
   };
   const times = {heuristic: [], encode: [], network: []};
@@ -171,7 +172,7 @@ function run(dir) {
   const predict = createValueModelEvaluator(spec);
   const files = ["scripts/measure-overhead.js", "scripts/match-pilot.js", "scripts/match-play.js",
     "scripts/ai-common.js", "src/engine.js", "src/challenges.js", "src/computer-engines.js", "src/position-encoder.js"];
-  const plan = {gamesSha256: digest(source), model, node: process.version, platform: process.platform,
+  const plan = {gamesSha256: digest(source), model, inference: "sparse", node: process.version, platform: process.platform,
     arch: process.arch, cpu: os.cpus()[0].model, settings: report.settings, perGame, rounds: modes.length,
     files: Object.fromEntries(files.map(file => [file, digest(path.join(root, file))]))};
   fs.mkdirSync(dir, {recursive: true});

@@ -1,5 +1,33 @@
 # Experiment Log
 
+## What happens if I skip the zeroes?
+
+**December 15, 2026.** [Yesterday](#how-much-time-does-the-network-cost) I found that calling the network added about 35% to the time it took the engine to pick a move. I also found that, on average, 823 of the 842 inputs I was multiplying by weights were zero.
+
+The other inputs are all ones. I now make a list of where the ones are and add up the weights at those indices. I sort the list first. Adding the same numbers in a different order can give a slightly different answer with floating-point arithmetic.
+
+I ran the same 96 boards again on the same M1 Pro. I used the same weights, three half-moves of search and the median of three attempts per board.
+
+| Measurement | Full vector | Active inputs only |
+| --- | ---: | ---: |
+| Encode a position | 6.26 µs | 1.20 µs |
+| Evaluate it with the network, including encoding | 93.18 µs | 4.35 µs |
+| Variant Search, all 96 boards | 102.60 s | 110.17 s |
+| Run the network and ignore its answer | 138.35 s | 112.76 s |
+| ML Hybrid, all 96 boards | 138.77 s | 113.21 s |
+| Extra time for ML Hybrid over Variant Search | 35.25% | 2.76% |
+| ML Hybrid searches within 600 ms | 42 | 50 |
+
+The network itself was **21.4 times faster**. Picking a move still involves generating legal moves, checking for repetitions and searching the board. All up, the hybrid took 18.4% less time. Even plain search ran 7.4% slower the second day, so I used each day’s plain search as the baseline for that day.
+
+Back to Black’s 30th move in the c4 game. The hybrid still picked Rb2 and searched the same 3,171 nodes. It took 505 ms instead of 674 ms. That puts it inside the 600 ms I give it at Normal.
+
+I checked all 1,521 turns from both sides of the board with both the browser model and the network from seed 55. Every score matched exactly. On the 96 boards, all three search modes also reproduced every move, score, node count and network call count. The six models’ [results on familiar and unseen rules](variant-results.md) were unchanged.
+
+I haven’t replayed the games with the clock back on yet. The interesting question now is what the hybrid does with the extra time.
+
+[Original timings](../experiments/results/friendly-fire-kamikaze-v1/overhead-depth3.json) · [New timings](../experiments/results/friendly-fire-kamikaze-v1/overhead-depth3-sparse.json) · [Run the benchmark](training.md#time-the-network-on-the-same-boards)
+
 ## How much time does the network cost?
 
 **December 14, 2026.** On Black’s 30th move in one of the c4 games, Variant Search wanted to push a pawn from c5 to c3. It took 441 ms to decide. I made it call the network 2,053 times and ignore every answer. Same move, same score, same 2,966 nodes. Now it took 635 ms.

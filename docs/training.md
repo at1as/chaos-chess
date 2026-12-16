@@ -141,10 +141,12 @@ This uses the [16 saved games](../experiments/results/friendly-fire-kamikaze-v1/
 
 ```sh
 node --max-old-space-size=464 --max-semi-space-size=16 scripts/measure-overhead.js
-node scripts/report-overhead.js > ml/experiments/overhead-depth3/report.json
+node scripts/report-overhead.js > ml/experiments/overhead-depth3-sparse/report.json
 ```
 
-Run this on an otherwise quiet machine. It times one search at a time and saves each position in `ml/experiments/overhead-depth3/`. Use the same command to resume. To take fresh timings, pass a new directory to both scripts and direct the output of the second command there too.
+Run this on an otherwise quiet machine. It times one search at a time and saves each position in `ml/experiments/overhead-depth3-sparse/`. Use the same command to resume. To take fresh timings, pass a new directory to both scripts and direct the output of the second command there too.
+
+The [original measurements](../experiments/results/friendly-fire-kamikaze-v1/overhead-depth3.json) used the full 842-element vector. The [second run](../experiments/results/friendly-fire-kamikaze-v1/overhead-depth3-sparse.json) lists just the active inputs. In both reports `encode` times the representation used by the network in that run. You can compare the saved scores, moves, node counts and network calls with `node --test tests/measure-overhead.test.js` without training a model.
 
 I measured two things separately.
 

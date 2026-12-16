@@ -2,6 +2,24 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const chess = require("../src/engine.js");
 const features = require("../src/position-encoder.js");
+const {rulesFor} = require("../src/challenges.js");
+
+test("active indices match both vectors for either turn, castling, en passant and every rule mask", () => {
+  for (const turn of ["w", "b"]) {
+    for (let mask = 0; mask < 32; mask++) {
+      const state = chess.createState(rulesFor(mask));
+      state.turn = turn;
+      state.castlingRights.w.q = false;
+      state.castlingRights.b.k = false;
+      state.enPassant = {x: 2, y: turn === "w" ? 2 : 5};
+      for (const encoding of ["absolute", "canonical"]) {
+        const dense = features.encodeStateVector(state, {encoding});
+        const expected = dense.flatMap((value, i) => value === 1 ? [i] : []);
+        assert.deepEqual(features.encodeActiveStateIndices(state, {encoding}), expected);
+      }
+    }
+  }
+});
 
 test("position encoder exports the expected flat vector size", () => {
   const vector = features.encodeStateVector(chess.createState());

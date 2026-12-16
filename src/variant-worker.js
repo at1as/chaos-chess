@@ -2,7 +2,7 @@
 
 importScripts("engine.js", "position-encoder.js", "move-encoder.js", "computer-engines.js");
 
-let model;
+let evaluate;
 
 self.onmessage = async ({data: {state, engine, moveTime}}) => {
   try {
@@ -10,12 +10,13 @@ self.onmessage = async ({data: {state, engine, moveTime}}) => {
     let fallback = false;
     if (engine === "variant-ml-hybrid") {
       try {
-        if (!model) {
+        if (!evaluate) {
           const response = await fetch("../assets/models/variant-ml-hybrid-v1.json");
           if (!response.ok) throw new Error("Model unavailable");
-          model = await response.json();
+          evaluate = ChessPlusComputer.createValueModelEvaluator(await response.json());
+          if (!evaluate) throw new Error("Model unavailable");
         }
-        options.valueModel = model;
+        options.leafEvaluator = evaluate;
         options.modelBlendWeight = 0.10;
       } catch {
         fallback = true;

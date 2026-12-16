@@ -68,6 +68,8 @@ The [position encoder](../src/position-encoder.js) rotates the board 180° when 
 | Five rule switches | 5 |
 | **Total** | **842** |
 
+All 842 inputs are either zero or one. In the starting position with Friendly fire on, only 38 are ones. I can get the same result by adding up the weights for the 32 pieces, four castling rights, the perspective flag and Friendly fire. I add them in their original order so I get the same floating-point result. The trainer still gets the full vector.
+
 The model predicts a value for the player to move. The engine clips it to ±0.995, applies `600 × atanh(value)` to put it back on the search scale, and flips the sign if the player who started the search is on the other side. That last step matters in the example above. It’s Black’s turn, but I asked for White’s score.
 
 ## Where the weights come from

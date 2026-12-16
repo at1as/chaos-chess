@@ -327,7 +327,7 @@
     return total;
   }
 
-  function evaluateMlpModel(modelSpec, vector) {
+  function evaluateMlpModel(modelSpec, inputs, sparse) {
     var hiddenWeights = modelSpec.hiddenWeights || [];
     var hiddenBiases = modelSpec.hiddenBiases || [];
     var outputWeights = modelSpec.outputWeights || [];
@@ -335,13 +335,23 @@
     var hiddenValues = [];
     var hiddenIndex;
     var inputIndex;
+    var weights;
     var total;
 
     for (hiddenIndex = 0; hiddenIndex < hiddenWeights.length; hiddenIndex += 1) {
       total = Number(hiddenBiases[hiddenIndex]) || 0;
+      weights = hiddenWeights[hiddenIndex];
 
-      for (inputIndex = 0; inputIndex < vector.length && inputIndex < hiddenWeights[hiddenIndex].length; inputIndex += 1) {
-        total += Number(hiddenWeights[hiddenIndex][inputIndex]) * vector[inputIndex];
+      if (sparse) {
+        // Each active input is one. Keep the dense path for policy vectors,
+        // whose move features can take values other than zero and one.
+        for (inputIndex = 0; inputIndex < inputs.length; inputIndex += 1) {
+          total += weights[inputs[inputIndex]];
+        }
+      } else {
+        for (inputIndex = 0; inputIndex < inputs.length && inputIndex < weights.length; inputIndex += 1) {
+          total += Number(weights[inputIndex]) * inputs[inputIndex];
+        }
       }
 
       hiddenValues.push(Math.tanh(total));
@@ -419,6 +429,9 @@
     var scoreScale = Number(config.scoreScale) || DEFAULT_MODEL_SEARCH_SCALE;
     var featureEncoding = resolveModelFeatureEncoding(modelSpec, config.featureEncoding);
     var encoder = null;
+    var encoding = {encoding: featureEncoding};
+    var sparse = false;
+    var width;
 
     if (!normalizedModel) {
       return null;
@@ -437,12 +450,20 @@
       throw new Error("Position encoder is unavailable for value-model evaluation.");
     }
 
+    if (normalizedModel.modelType === "mlp" && features.encodeActiveStateIndices && normalizedModel.hiddenWeights) {
+      width = features.featureSchema(encoding).vectorLength;
+      sparse = normalizedModel.hiddenWeights.every(function validRow(row) {
+        return row.length === width && row.every(Number.isFinite);
+      });
+    }
+
     return function evaluateValueModel(state, perspectiveColor) {
-      var vector = encoder(state);
       var prediction;
       var engineScore;
 
-      prediction = evaluateModelVector(normalizedModel, vector);
+      prediction = sparse
+        ? evaluateMlpModel(normalizedModel, features.encodeActiveStateIndices(state, encoding), true)
+        : evaluateModelVector(normalizedModel, encoder(state));
 
       engineScore = atanh(clampPrediction(prediction)) * scoreScale;
 

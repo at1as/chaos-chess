@@ -23,7 +23,7 @@ I tried [24 games under familiar rules](experiment-log.md#how-many-games-finish-
 
 Four unfinished games came from one opening. I fixed a bug that let both engines put off checkmate and [tried each opening with and without Wrap around](experiment-log.md#was-it-the-opening-or-wrap-around). Eleven of 16 games finished. I got another 11 results [with the clock off and both players searching three half-moves ahead](experiment-log.md#what-if-both-players-look-three-half-moves-ahead). Only seven starts finished both times. On those the hybrid won two games at Normal and three at the fixed depth.
 
-I [timed both engines on 96 of the same boards](experiment-log.md#how-much-time-does-the-network-cost). Calling the network and ignoring its answer added 34.84% to the total search time. Using it at 10% added 35.25%. I’d try to bring that cost down and use a wider range of openings before reading much into a difference of one win. I haven’t run matches on the eight unseen variants yet.
+I [timed both engines on 96 of the same boards](experiment-log.md#how-much-time-does-the-network-cost). At three half-moves the hybrid took 35.25% longer than Variant Search. [Skipping zero inputs](experiment-log.md#what-happens-if-i-skip-the-zeroes) brought that down to 2.76% without changing a single move. I’d like to play the same games again at 600 ms per move, then try more openings. I haven’t run matches on the eight unseen variants yet.
 
 ## What I’d publish
 
