@@ -1,0 +1,314 @@
+{
+  "plan": {
+    "gamesSha256": "b3da191e2eca89be77355668f81b2bfc735a7ae3dac240d11e6dc51bc6fd9c3a",
+    "model": {
+      "file": "rules-55.json",
+      "sha256": "8699dbf7ee1bec6d96a4315877bd95c2556d5f0ef7430f3b2beb0a3f76e7dbe1"
+    },
+    "limits": {
+      "moveTime": 600,
+      "modelBlendWeight": 0.1,
+      "bareKingsDraw": true
+    },
+    "rounds": 3,
+    "node": "v20.19.0",
+    "cpu": "Apple M1 Pro",
+    "fullEngine": "67335385ff4879f7a896d5d380a315eb7aff633a6c327f76e88a0a46e722784a",
+    "sparseEngine": "bef82b93118bca4519c87258db625cb158f87da83dec6b14ce0a3da043119981",
+    "beforeSha256": "c16722a4044c838d4ed0a56395351fceb30260fc6a5b4f6d390d1368bf3a7727",
+    "afterSha256": "d14c1429404d52448795dcb061c6a2c802399cae680b0316961a02d01fab2e54"
+  },
+  "changes": [
+    {
+      "gameId": "c2c4-22-55-rules-w",
+      "ply": 19,
+      "player": "hybrid",
+      "moves": [
+        "e1c1",
+        "a2a4"
+      ],
+      "depth1": {
+        "e1c1": -508.6954067311772,
+        "a2a4": -520.332672522139
+      },
+      "depth2": {
+        "e1c1": -453.1073969511443,
+        "a2a4": -371.90348443571816
+      }
+    },
+    {
+      "gameId": "c2c4-18-55-rules-w",
+      "ply": 9,
+      "player": "hybrid",
+      "moves": [
+        "b2b4",
+        "c1f4"
+      ],
+      "depth1": {
+        "b2b4": -22.304563857613225,
+        "c1f4": -31.17360394028956
+      },
+      "depth2": {
+        "b2b4": 112.56800342449067,
+        "c1f4": 116.19743570954566
+      }
+    },
+    {
+      "gameId": "c2c4-18-55-rules-b",
+      "ply": 30,
+      "player": "hybrid",
+      "moves": [
+        "f8f6",
+        "d5d3"
+      ],
+      "depth1": {
+        "f8f6": 535.2457913772355,
+        "d5d3": 526.9413998874224
+      },
+      "depth2": {
+        "f8f6": 656.1592113307612,
+        "d5d3": 671.2427392860342
+      }
+    },
+    {
+      "gameId": "g1f3-18-55-rules-w",
+      "ply": 9,
+      "player": "hybrid",
+      "moves": [
+        "e2e4",
+        "d1d3"
+      ],
+      "depth1": {
+        "e2e4": -69.83038514815651,
+        "d1d3": -84.64736792929233
+      },
+      "depth2": {
+        "e2e4": 68.90094077214766,
+        "d1d3": 69.71346236390421
+      }
+    },
+    {
+      "gameId": "g1f3-18-55-rules-b",
+      "ply": 20,
+      "player": "hybrid",
+      "moves": [
+        "d5e4",
+        "c8d7"
+      ],
+      "depth1": {
+        "d5e4": -244.10753983750675,
+        "c8d7": -252.07926005573933
+      },
+      "depth2": {
+        "d5e4": -210.7641268828714,
+        "c8d7": -118.58819828512189
+      }
+    },
+    {
+      "gameId": "g1f3-22-55-rules-b",
+      "ply": 8,
+      "player": "hybrid",
+      "moves": [
+        "d5c4",
+        "b7b5"
+      ],
+      "depth1": {
+        "d5c4": -47.76761782963038,
+        "b7b5": -56.5944347673137
+      },
+      "depth2": {
+        "d5c4": -20.957290516492407,
+        "b7b5": 80.09349605245127
+      }
+    },
+    {
+      "gameId": "g1f3-22-55-rules-w",
+      "ply": 9,
+      "player": "hybrid",
+      "moves": [
+        "c4b5",
+        "b2b4"
+      ],
+      "depth1": {
+        "c4b5": -77.05579140514145,
+        "b2b4": -80.09349605245127
+      },
+      "depth2": {
+        "c4b5": 42.085180862886986,
+        "b2b4": 56.41964930097025
+      }
+    },
+    {
+      "gameId": "d2d4-18-55-rules-b",
+      "ply": 24,
+      "player": "hybrid",
+      "moves": [
+        "g6g4",
+        "f8d6"
+      ],
+      "depth1": {
+        "g6g4": 141.2172199883757,
+        "f8d6": 136.82590005067547
+      },
+      "depth2": {
+        "g6g4": -999998,
+        "f8d6": 272.4278405272592
+      }
+    },
+    {
+      "gameId": "d2d4-22-55-rules-b",
+      "ply": 10,
+      "player": "hybrid",
+      "moves": [
+        "d5c4",
+        "b7b5"
+      ],
+      "depth1": {
+        "d5c4": -69.82533486281153,
+        "b7b5": -71.17089913460785
+      },
+      "depth2": {
+        "d5c4": -34.97911404723096,
+        "b7b5": 58.954347911675676
+      }
+    },
+    {
+      "gameId": "d2d4-22-55-rules-w",
+      "ply": 15,
+      "player": "hybrid",
+      "moves": [
+        "h2h4",
+        "g2g4"
+      ],
+      "depth1": {
+        "h2h4": -55.07740154967908,
+        "g2g4": -57.95009908407152
+      },
+      "depth2": {
+        "h2h4": 68.49601680554775,
+        "g2g4": 71.32847872071193
+      }
+    },
+    {
+      "gameId": "d2d4-18-55-rules-w",
+      "ply": 9,
+      "player": "hybrid",
+      "moves": [
+        "b4c5",
+        "f1c4"
+      ],
+      "depth1": {
+        "b4c5": -24.707193595029885,
+        "f1c4": -33.418519713155135
+      },
+      "depth2": {
+        "b4c5": 3.2316322965317337,
+        "f1c4": 95.27920043935092
+      }
+    },
+    {
+      "gameId": "e2e4-22-55-rules-b",
+      "ply": 12,
+      "player": "hybrid",
+      "moves": [
+        "c5b4",
+        "c8e6"
+      ],
+      "depth1": {
+        "c5b4": -57.39814987319227,
+        "c8e6": -71.33960818355267
+      },
+      "depth2": {
+        "c5b4": 63.160111362877565,
+        "c8e6": 75.32163712348188
+      }
+    },
+    {
+      "gameId": "e2e4-22-55-rules-w",
+      "ply": 14,
+      "player": "search",
+      "moves": [
+        "b7b5",
+        "d6d4"
+      ],
+      "depth1": {
+        "b7b5": -51,
+        "d6d4": -53
+      },
+      "depth2": {
+        "b7b5": 81,
+        "d6d4": 93
+      }
+    },
+    {
+      "gameId": "e2e4-18-55-rules-w",
+      "ply": 15,
+      "player": "hybrid",
+      "moves": [
+        "c4b5",
+        "d2d4"
+      ],
+      "depth1": {
+        "c4b5": -94.1926907274746,
+        "d2d4": -100.47487194014639
+      },
+      "depth2": {
+        "c4b5": 34.94379097795598,
+        "d2d4": 48.53738937863268
+      }
+    },
+    {
+      "gameId": "e2e4-18-55-rules-b",
+      "ply": 12,
+      "player": "hybrid",
+      "moves": [
+        "c5b4",
+        "a7a5"
+      ],
+      "depth1": {
+        "c5b4": -52.77354045230558,
+        "a7a5": -63.954852168827145
+      },
+      "depth2": {
+        "c5b4": 70.06781726820121,
+        "a7a5": 77.75981295020684
+      }
+    }
+  ],
+  "totals": {
+    "positions": 14,
+    "deeper": 13,
+    "same": 1,
+    "shallower": 0,
+    "changedMove": 13,
+    "full": {
+      "depths": {
+        "1": 13,
+        "2": 1
+      },
+      "variedDepth": 1
+    },
+    "sparse": {
+      "depths": {
+        "2": 14
+      },
+      "variedDepth": 0
+    }
+  },
+  "rows": [
+    {"gameId":"c2c4-22-55-rules-w","ply":19,"full":[{"depth":1,"move":"e1c1","nodes":1536,"ms":618.325},{"depth":1,"move":"e1c1","nodes":1536,"ms":618.916},{"depth":1,"move":"e1c1","nodes":1536,"ms":617.116}],"sparse":[{"depth":2,"move":"a2a4","nodes":1920,"ms":618.456},{"depth":2,"move":"a2a4","nodes":1920,"ms":616.42},{"depth":2,"move":"a2a4","nodes":1920,"ms":619.727}]},
+    {"gameId":"c2c4-18-55-rules-w","ply":9,"full":[{"depth":1,"move":"b2b4","nodes":1408,"ms":621.053},{"depth":1,"move":"b2b4","nodes":1408,"ms":629.244},{"depth":1,"move":"b2b4","nodes":1408,"ms":627.844}],"sparse":[{"depth":2,"move":"c1f4","nodes":1792,"ms":646.633},{"depth":2,"move":"c1f4","nodes":1664,"ms":624.068},{"depth":2,"move":"c1f4","nodes":1792,"ms":643.688}]},
+    {"gameId":"c2c4-18-55-rules-b","ply":30,"full":[{"depth":1,"move":"f8f6","nodes":1536,"ms":612.582},{"depth":1,"move":"f8f6","nodes":1664,"ms":640.654},{"depth":1,"move":"f8f6","nodes":1664,"ms":645.692}],"sparse":[{"depth":2,"move":"d5d3","nodes":2048,"ms":644.757},{"depth":2,"move":"d5d3","nodes":2048,"ms":626.795},{"depth":2,"move":"d5d3","nodes":2048,"ms":638.752}]},
+    {"gameId":"g1f3-18-55-rules-w","ply":9,"full":[{"depth":1,"move":"e2e4","nodes":1536,"ms":645.896},{"depth":1,"move":"e2e4","nodes":1536,"ms":657.002},{"depth":1,"move":"e2e4","nodes":1536,"ms":646.471}],"sparse":[{"depth":2,"move":"d1d3","nodes":1792,"ms":629.07},{"depth":2,"move":"d1d3","nodes":1792,"ms":629.222},{"depth":2,"move":"d1d3","nodes":1792,"ms":623.985}]},
+    {"gameId":"g1f3-18-55-rules-b","ply":20,"full":[{"depth":1,"move":"d5e4","nodes":1408,"ms":632.197},{"depth":1,"move":"d5e4","nodes":1408,"ms":637.296},{"depth":1,"move":"d5e4","nodes":1408,"ms":636.113}],"sparse":[{"depth":2,"move":"c8d7","nodes":1792,"ms":658.205},{"depth":2,"move":"c8d7","nodes":1792,"ms":652.772},{"depth":2,"move":"c8d7","nodes":1792,"ms":659.56}]},
+    {"gameId":"g1f3-22-55-rules-b","ply":8,"full":[{"depth":1,"move":"d5c4","nodes":1536,"ms":612.467},{"depth":1,"move":"d5c4","nodes":1536,"ms":614.288},{"depth":2,"move":"b7b5","nodes":1664,"ms":657.483}],"sparse":[{"depth":2,"move":"b7b5","nodes":1920,"ms":611.301},{"depth":2,"move":"b7b5","nodes":1920,"ms":621.71},{"depth":2,"move":"b7b5","nodes":1920,"ms":623.999}]},
+    {"gameId":"g1f3-22-55-rules-w","ply":9,"full":[{"depth":1,"move":"c4b5","nodes":1536,"ms":620.495},{"depth":1,"move":"c4b5","nodes":1536,"ms":614.791},{"depth":1,"move":"c4b5","nodes":1536,"ms":620.762}],"sparse":[{"depth":2,"move":"b2b4","nodes":1920,"ms":619.066},{"depth":2,"move":"b2b4","nodes":1920,"ms":618.821},{"depth":2,"move":"b2b4","nodes":1920,"ms":618.83}]},
+    {"gameId":"d2d4-18-55-rules-b","ply":24,"full":[{"depth":1,"move":"g6g4","nodes":1408,"ms":616.277},{"depth":1,"move":"g6g4","nodes":1408,"ms":613.019},{"depth":1,"move":"g6g4","nodes":1408,"ms":614.821}],"sparse":[{"depth":2,"move":"f8d6","nodes":1792,"ms":633.194},{"depth":2,"move":"f8d6","nodes":1792,"ms":637.074},{"depth":2,"move":"f8d6","nodes":1792,"ms":641.893}]},
+    {"gameId":"d2d4-22-55-rules-b","ply":10,"full":[{"depth":1,"move":"d5c4","nodes":1536,"ms":637.593},{"depth":1,"move":"d5c4","nodes":1536,"ms":636.68},{"depth":1,"move":"d5c4","nodes":1536,"ms":642.663}],"sparse":[{"depth":2,"move":"b7b5","nodes":1920,"ms":628.493},{"depth":2,"move":"b7b5","nodes":1920,"ms":630.505},{"depth":2,"move":"b7b5","nodes":1920,"ms":633.609}]},
+    {"gameId":"d2d4-22-55-rules-w","ply":15,"full":[{"depth":1,"move":"h2h4","nodes":1536,"ms":615.08},{"depth":1,"move":"h2h4","nodes":1536,"ms":621.28},{"depth":1,"move":"h2h4","nodes":1536,"ms":616.809}],"sparse":[{"depth":2,"move":"g2g4","nodes":1920,"ms":626.335},{"depth":2,"move":"g2g4","nodes":1920,"ms":628.675},{"depth":2,"move":"g2g4","nodes":1920,"ms":627.913}]},
+    {"gameId":"d2d4-18-55-rules-w","ply":9,"full":[{"depth":2,"move":"f1c4","nodes":1536,"ms":647.37},{"depth":2,"move":"f1c4","nodes":1536,"ms":637.158},{"depth":2,"move":"f1c4","nodes":1536,"ms":644.356}],"sparse":[{"depth":2,"move":"f1c4","nodes":1792,"ms":608.959},{"depth":2,"move":"f1c4","nodes":1920,"ms":652.456},{"depth":2,"move":"f1c4","nodes":1792,"ms":612.345}]},
+    {"gameId":"e2e4-22-55-rules-b","ply":12,"full":[{"depth":1,"move":"c5b4","nodes":1536,"ms":659.3},{"depth":1,"move":"c5b4","nodes":1408,"ms":628.87},{"depth":1,"move":"c5b4","nodes":1536,"ms":655.712}],"sparse":[{"depth":2,"move":"c8e6","nodes":1792,"ms":616.21},{"depth":2,"move":"c8e6","nodes":1792,"ms":629.246},{"depth":2,"move":"c8e6","nodes":1792,"ms":626.298}]},
+    {"gameId":"e2e4-18-55-rules-w","ply":15,"full":[{"depth":1,"move":"c4b5","nodes":1536,"ms":634.83},{"depth":1,"move":"c4b5","nodes":1536,"ms":633.322},{"depth":1,"move":"c4b5","nodes":1536,"ms":635.493}],"sparse":[{"depth":2,"move":"d2d4","nodes":1920,"ms":654.676},{"depth":2,"move":"d2d4","nodes":1920,"ms":652.274},{"depth":2,"move":"d2d4","nodes":1920,"ms":649.075}]},
+    {"gameId":"e2e4-18-55-rules-b","ply":12,"full":[{"depth":1,"move":"c5b4","nodes":1536,"ms":660.85},{"depth":1,"move":"c5b4","nodes":1536,"ms":660.905},{"depth":1,"move":"c5b4","nodes":1536,"ms":662.164}],"sparse":[{"depth":2,"move":"a7a5","nodes":1792,"ms":632.915},{"depth":2,"move":"a7a5","nodes":1792,"ms":627.238},{"depth":2,"move":"a7a5","nodes":1792,"ms":631.874}]}
+  ]
+}

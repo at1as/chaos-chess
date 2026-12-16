@@ -23,7 +23,11 @@ I tried [24 games under familiar rules](experiment-log.md#how-many-games-finish-
 
 Four unfinished games came from one opening. I fixed a bug that let both engines put off checkmate and [tried each opening with and without Wrap around](experiment-log.md#was-it-the-opening-or-wrap-around). Eleven of 16 games finished. I got another 11 results [with the clock off and both players searching three half-moves ahead](experiment-log.md#what-if-both-players-look-three-half-moves-ahead). Only seven starts finished both times. On those the hybrid won two games at Normal and three at the fixed depth.
 
-I [timed both engines on 96 of the same boards](experiment-log.md#how-much-time-does-the-network-cost). At three half-moves the hybrid took 35.25% longer than Variant Search. [Skipping zero inputs](experiment-log.md#what-happens-if-i-skip-the-zeroes) brought that down to 2.76% without changing a single move. I’d like to play the same games again at 600 ms per move, then try more openings. I haven’t run matches on the eight unseen variants yet.
+I [timed both engines on 96 of the same boards](experiment-log.md#how-much-time-does-the-network-cost). At three half-moves the hybrid took 35.25% longer than Variant Search. [Skipping zero inputs](experiment-log.md#what-happens-if-i-skip-the-zeroes) brought that down to 2.76% without changing a single move.
+
+[Back at 600 ms per move](experiment-log.md#what-did-the-hybrid-do-with-the-extra-time), the faster hybrid searched an extra half-move on 15 of those boards and picked a different move on six. Fourteen of the 16 games ended in mate. The hybrid went 5–9. Only four pairs finished in both colours in both runs.
+
+Next I’d pick a larger set of openings in advance and repeat each pairing at Normal to see how often the clock alone changes the result. I’m still using familiar rules for this. I haven’t run matches on the eight unseen variants yet.
 
 ## What I’d publish
 

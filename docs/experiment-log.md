@@ -1,5 +1,50 @@
 # Experiment Log
 
+## What did the hybrid do with the extra time?
+
+**December 16, 2026.** It spotted mate in one, put a bishop in the way, then moved the bishop.
+
+In the d4 game with Kamikaze and Jump pawns, ML Hybrid had Black. The first time around it pushed a pawn and lost to **12…g4 13.Qd8#**. With the [faster network](#what-happens-if-i-skip-the-zeroes) it got far enough to see White’s reply. This time I got **12…Bd6 13.O-O Bxe5 14.Qd8#**.
+
+On move 13 Black only finished searching one half-move ahead. Taking the knight on e5 looked good. The bishop disappeared along with the knight and the d-file was wide open again. I went back and tried all 40 legal moves. **37 of them** would have avoided mate on the next move.
+
+### Same 16 games, same 600 ms
+
+I used the same four openings, swapped colours and played each with and without Wrap around. The network still gets 10% of the vote and uses the same weights from seed 55.
+
+| Result | Full vector | Skipping zeroes |
+| --- | ---: | ---: |
+| ML Hybrid wins | 3 | 5 |
+| Variant Search wins | 8 | 9 |
+| Threefold repetitions | 2 | 2 |
+| Still playing at move 120 | 3 | 0 |
+| Openings and rules that finished in both colours | 4 of 8 | 6 of 8 |
+
+All 11 games that finished the first time finished again. On those, **ML Hybrid went from 3–8 to 5–6**. Three losses became wins and one win became a loss. It lost all three of the extra games that finished. I left the repetitions unscored.
+
+I [checked the loser’s last turn](../tests/normal-depth.test.js) in all 25 checkmates. In 22 of them every legal move allowed mate in one. The exceptions were the two games above and the second Nf3 game with the hybrid as Black and Wrap around off. In all three the hybrid had only searched one half-move ahead.
+
+With Wrap around on and the hybrid playing White, the d4 game went from a loss on move 77 to a win on move 20. The first difference was **8.h4** versus **8.g4**. I turned off the clock and tried both versions of the network. Both preferred h4 at depth one. Both preferred g4 once they could see Black’s reply.
+
+### How often does it get that extra half-move?
+
+I went back to the [96 boards I’d picked before this run](#how-much-time-does-the-network-cost). Each version got three tries per board at Normal, taking turns going first. On every board each version reached the same depth on all three tries.
+
+| Change in completed depth | Boards | Different move |
+| --- | ---: | ---: |
+| One to two | 4 | 1 |
+| Two to three | 10 | 4 |
+| Three to four | 1 | 1 |
+| Same depth | 81 | 0 |
+
+The faster network got an extra half-move on **15 of 96 boards**. Six times it changed its mind. One was Black’s 30th move in the c4 game from the last two entries. With the clock on, the original hybrid played c3. The faster one got to depth three and played Rb2.
+
+I also checked where the 16 games first diverged. One game was identical. In one, plain Variant Search changed its move even though I hadn’t touched it. In the other 14, the hybrid got to depth two where it had previously stopped at one. I timed those 14 decisions again and reproduced the depth difference on 13 of them, taking the median of three tries. I picked those positions *because* the move changed, so I’d use the 96 boards to judge how often that happens.
+
+I’m keeping the speedup. I’d like to see a few more openings before I say it plays better. Only four pairs finished in both colours both times.
+
+[Original games](../experiments/results/friendly-fire-kamikaze-v1/normal-wrap.json) · [New games](../experiments/results/friendly-fire-kamikaze-v1/normal-wrap-sparse.json) · [96 boards](../experiments/results/friendly-fire-kamikaze-v1/normal-depth.json) · [First changed moves](../experiments/results/friendly-fire-kamikaze-v1/normal-first-changes.json) · [Run the comparison](training.md#compare-search-depth-at-normal)
+
 ## What happens if I skip the zeroes?
 
 **December 15, 2026.** [Yesterday](#how-much-time-does-the-network-cost) I found that calling the network added about 35% to the time it took the engine to pick a move. I also found that, on average, 823 of the 842 inputs I was multiplying by weights were zero.
@@ -24,7 +69,7 @@ Back to Black’s 30th move in the c4 game. The hybrid still picked Rb2 and sear
 
 I checked all 1,521 turns from both sides of the board with both the browser model and the network from seed 55. Every score matched exactly. On the 96 boards, all three search modes also reproduced every move, score, node count and network call count. The six models’ [results on familiar and unseen rules](variant-results.md) were unchanged.
 
-I haven’t replayed the games with the clock back on yet. The interesting question now is what the hybrid does with the extra time.
+I’ve since [played the games again with the clock on](#what-did-the-hybrid-do-with-the-extra-time).
 
 [Original timings](../experiments/results/friendly-fire-kamikaze-v1/overhead-depth3.json) · [New timings](../experiments/results/friendly-fire-kamikaze-v1/overhead-depth3-sparse.json) · [Run the benchmark](training.md#time-the-network-on-the-same-boards)
 

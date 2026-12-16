@@ -110,10 +110,12 @@ The earlier games used a different set of rules for each opening. Here I keep Ka
 Use the same [trained models](variant-results.md#repeat-the-experiment) as above. Both players get 600 ms per move and up to 120 moves apiece, including the opening. Run one game at a time. The first command resumes from the last completed game if interrupted.
 
 ```sh
-node --max-old-space-size=464 --max-semi-space-size=16 scripts/match-pilot.js wrap
-node scripts/match-pilot.js verify ml/experiments/normal-wrap
-node scripts/report-match-pilot.js ml/experiments/normal-wrap > ml/experiments/normal-wrap/report.json
+node --max-old-space-size=464 --max-semi-space-size=16 scripts/match-pilot.js wrap ml/experiments/normal-wrap-sparse
+node scripts/match-pilot.js verify ml/experiments/normal-wrap-sparse
+node scripts/report-match-pilot.js ml/experiments/normal-wrap-sparse > ml/experiments/normal-wrap-sparse/report.json
 ```
+
+I kept the [first run](../experiments/results/friendly-fire-kamikaze-v1/normal-wrap.json) in `normal-wrap` and used a fresh directory for the [run after speeding up the network](../experiments/results/friendly-fire-kamikaze-v1/normal-wrap-sparse.json). The runner checks the source before resuming, so it won't mix games from different builds.
 
 The report counts colour pairs separately for each set of rules. For each game, `audit` lists any mates in one that either player missed and the turns when switching off Wrap around on that board would have turned check into mate. Half-move 1 is White’s first move. The audit skips the four prescribed half-moves.
 
@@ -156,6 +158,33 @@ I measured two things separately.
 On each of those 96 boards I ran Variant Search, the network at 0% and ML Hybrid at 10%. All three searched three half-moves deep without a clock. At 0% the engine still calls the network and discards its answer. I checked that the move, score and node count matched Variant Search. At 10% the network can change which branches the engine explores.
 
 After a warm-up search in each mode, I timed each mode three times per board, rotating the order so each went first, second and last once. The report keeps the raw milliseconds. `medianRatio` takes the median of the 96 per-board time ratios. `totalRatio` adds the median times for all 96 boards first, then divides. The latter gives longer searches more weight.
+
+## Compare search depth at Normal
+
+How often does skipping the zeroes buy an extra half-move? I used the same 96 boards as above and put the 600 ms clock back on. Both versions run the current search with the same weights and game history. Only the function that evaluates the network changes.
+
+To repeat this with Node.js 20.19.0, use the same `rules-55.json` as above. Extract the four files needed to load the original evaluator once, from the commit just before the speedup. The script checks the sources and weights against the saved checksums and compares both predictions on all 1,521 positions before starting the clock.
+
+```sh
+mkdir -p ml/experiments/full-vector
+git archive b4c7e5f src/engine.js src/computer-engines.js src/position-encoder.js src/move-encoder.js \
+  | tar -x -k -C ml/experiments/full-vector
+node --max-old-space-size=464 --max-semi-space-size=16 scripts/measure-normal-depth.js > ml/experiments/normal-depth.json
+```
+
+Run the last command on a quiet machine. After one warm-up each, both versions get three attempts per board. They take turns going first. The [report](../experiments/results/friendly-fire-kamikaze-v1/normal-depth.json) keeps all 576 searches. For each board I compare the median completed depth and the move chosen at that depth. `variedDepth` counts boards where one version reached different depths across its three attempts.
+
+Normal aims for 600 ms. The [search](../src/computer-engines.js) picks a fallback move before starting the timer and checks the clock every 128 nodes. The elapsed time in `ms` includes that setup and can exceed 600 ms.
+
+I also went back to the first move that changed in each pair of [timed games](experiment-log.md#what-did-the-hybrid-do-with-the-extra-time).
+
+```sh
+node --max-old-space-size=464 --max-semi-space-size=16 scripts/measure-normal-depth.js --replay > ml/experiments/normal-first-changes.json
+```
+
+This rebuilds the shared history up to each of the 15 changes. With the clock off it checks that depths one and two reproduce the two moves, then records both scores at each depth. It repeats the timed comparison on the 14 positions where ML Hybrid made the choice. I keep [those results](../experiments/results/friendly-fire-kamikaze-v1/normal-first-changes.json) separate because I picked these positions after seeing the games.
+
+You can check the archived games and timings without model files or the old source using `node --test tests/match-pilot.test.js tests/normal-depth.test.js`.
 
 ## Other experiments
 

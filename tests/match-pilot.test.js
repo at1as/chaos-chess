@@ -226,6 +226,7 @@ function checkReplays(pilot) {
   const depths = extension ? extension.depths : pilot.depths;
   const sum = counts => Object.values(counts).reduce((a, b) => a + b, 0);
   assert.equal(sum(depths.hybrid) + sum(depths.search), searched);
+  return records;
 }
 
 test("both pilots replay from the same jobs, budget and weights without loading the networks", () => {
@@ -282,4 +283,21 @@ test("the fixed run replays all 16 starts and reports the seven scored under bot
   assert.deepEqual([both.normal.wins, both.normal.losses], [2, 5]);
   assert.deepEqual([both.fixed.wins, both.fixed.losses], [3, 4]);
   assert.ok(fixed.audit.every(game => game.missedMates.length === 0));
+});
+
+test("the faster network replays all 16 Normal starts and finishes the same 11 plus three more", () => {
+  const before = require("../experiments/results/friendly-fire-kamikaze-v1/normal-wrap.json");
+  const after = require("../experiments/results/friendly-fire-kamikaze-v1/normal-wrap-sparse.json");
+  assert.equal(after.repetitionAware, true);
+  assert.equal(after.node, before.node);
+  assert.deepEqual(after.settings, before.settings);
+  assert.deepEqual(after.models, before.models);
+  const records = checkReplays(after);
+  assert.ok(after.audit.every(game => game.missedMates.length === 0));
+  assert.deepEqual(after.pairsFinished, {both: 6, one: 2, neither: 0});
+  const {transitions} = compareWithNormal(records, before, after.settings);
+  assert.deepEqual(transitions, {
+    win: {win: 2, loss: 1}, loss: {win: 3, loss: 5},
+    moveLimit: {repetition: 2, loss: 1}, repetition: {loss: 2}
+  });
 });
