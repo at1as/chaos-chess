@@ -9,6 +9,7 @@ const {analyzeState, applyMove, isInCheck, moveToUci} = require("../src/engine.j
 const {expandMoveCandidates} = require("../src/computer-engines.js");
 const {decodeGame, playMove} = require("../src/challenges.js");
 const {inputsForPlan, checkPlan, verifyGame, summarize, tally} = require("./match-pilot.js");
+const {compareRepeats} = require("./repeat-analysis.js");
 
 function finished({status}) {
   return ["checkmate", "stalemate", "bareKings"].includes(status);
@@ -17,7 +18,7 @@ function finished({status}) {
 function countPairs(records) {
   const pairs = new Map();
   for (const {job, summary} of records) {
-    const key = JSON.stringify([job.mask, job.opening, job.seed, job.mode]);
+    const key = JSON.stringify([job.mask, job.opening, job.seed, job.mode, job.round]);
     if (!pairs.has(key)) pairs.set(key, {});
     const pair = pairs.get(key);
     assert.ok(!(job.side in pair), "Duplicate colour for " + job.gameId);
@@ -98,6 +99,7 @@ function report(dir) {
   });
   const results = summarize(records, settings);
   assert.deepEqual(results, read("results"));
+  const repeated = settings.comparison === "repeat";
   const depths = {hybrid: {}, search: {}};
   const games = records.map(({job, summary, moves}) => {
     for (const {turn, depth} of moves) {
@@ -105,7 +107,13 @@ function report(dir) {
       counts[depth] = (counts[depth] || 0) + 1;
     }
     const {status, winner, plies, replay} = summary;
-    return {...job, status, winner, plies, replay};
+    const game = {...job, status, winner, plies, replay};
+    if (repeated) {
+      // One digit per decision, excluding the four prescribed half-moves.
+      game.searchDepths = moves.map(m => m.depth).join("");
+      game.elapsedMs = moves.map(m => Math.round(m.ms));
+    }
+    return game;
   });
   const distinctReplays = new Set(games.map(game => game.replay)).size;
   const comparison = settings.comparison === "wrap" && {
@@ -123,14 +131,27 @@ function report(dir) {
     newPlies: records.reduce((n, r) => n + r.moves.length, 0),
     depths
   };
+  const repeats = repeated && {
+    rounds: Array.from({length: settings.rounds}, (_, i) => {
+      const round = records.filter(r => r.job.round === i + 1);
+      return {round: i + 1, ...tally(round, settings), pairsFinished: countPairs(round)};
+    }),
+    variation: compareRepeats(games, settings.rounds)
+  };
   return {settings, repetitionAware: plan.repetitionAware, node: plan.node, source: plan.source, models: plan.models,
     ...results, pairsFinished: countPairs(records), distinctReplays, ...(extension ? {extension} : {depths}),
-    ...comparison, games};
+    ...comparison, ...repeats, games};
 }
 
 if (require.main === module) {
   const dir = process.argv[2] || path.join(__dirname, "../ml/experiments/normal-pilot-v2");
-  console.log(JSON.stringify(report(dir), null, 2));
+  const result = report(dir);
+  if (result.variation) {
+    // Keep the replay, per-move depths and times together on one line per game.
+    const {games, ...summary} = result;
+    const header = JSON.stringify(summary, null, 2).slice(0, -2);
+    console.log(header + ',\n  "games": [\n' + games.map(g => "    " + JSON.stringify(g)).join(",\n") + "\n  ]\n}");
+  } else console.log(JSON.stringify(result, null, 2));
 }
 
 module.exports = {countPairs, auditGame, compareWithNormal};

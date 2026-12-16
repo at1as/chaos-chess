@@ -27,7 +27,9 @@ I [timed both engines on 96 of the same boards](experiment-log.md#how-much-time-
 
 [Back at 600 ms per move](experiment-log.md#what-did-the-hybrid-do-with-the-extra-time), the faster hybrid searched an extra half-move on 15 of those boards and picked a different move on six. Fourteen of the 16 games ended in mate. The hybrid went 5–9. Only four pairs finished in both colours in both runs.
 
-Next I’d pick a larger set of openings in advance and repeat each pairing at Normal to see how often the clock alone changes the result. I’m still using familiar rules for this. I haven’t run matches on the eight unseen variants yet.
+I [doubled the opening pool and played each start three times](experiment-log.md#what-if-i-play-the-same-game-three-times) with the same code and weights. Eight of the 32 starts produced both a win and a loss for the hybrid. I could reproduce every first change of move by turning off the clock and using the depth the player reached in that round.
+
+I’d use a fixed depth to test how much the five rule inputs help, then try Normal to see how it plays under time pressure. All 96 games used familiar rules. I haven’t run matches on the eight unseen variants yet.
 
 ## What I’d publish
 

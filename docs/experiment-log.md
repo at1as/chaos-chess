@@ -1,5 +1,41 @@
 # Experiment Log
 
+## What if I play the same game three times?
+
+**December 16, 2026.** ML Hybrid won nine games. I played them all again and it won 13. I hadn’t changed anything.
+
+I kept the [four openings from the last run](#what-did-the-hybrid-do-with-the-extra-time) and added 1. b3, 1. f4, 1. g3 and 1. Nc3. I left Kamikaze and Jump pawns on, switched Wrap around on and off, and gave the hybrid each colour. That gave me 32 starts. I played three rounds at Normal with the same network, weights and 600 ms per move.
+
+| Round | Hybrid wins | Variant Search wins | Repetitions | Move limits | Hybrid on the same 19 starts |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 9 | 16 | 1 | 6 | 9–10 |
+| 2 | 13 | 14 | 2 | 3 | 8–11 |
+| 3 | 10 | 13 | 4 | 5 | 7–12 |
+
+All up, the hybrid won 32 and lost 43. I left seven repetitions and 14 games still going after 120 moves apiece unscored. Only 19 starts ended in mate in all three rounds. On those, the hybrid actually won *one fewer* game in round two. Five of its 13 wins came from starts that went unfinished at least once.
+
+**Eight of the 32 starts produced both a win and a loss for the hybrid.** Five were from the original openings and three from the new ones.
+
+How often would I get a different winner if I only played twice? I compared rounds 1 and 2, 1 and 3, then 2 and 3. That gives 96 comparisons, with each game turning up twice. Of the 64 where both games ended in mate, 16 had different winners.
+
+### The pawn on a5
+
+In one of the new games White played 1. f4. On Black’s sixth turn a pawn on a5 could take White’s pawn on b4, or jump straight to a3. Wrap around was off.
+
+| Round | How far Black got | Black’s move | Winner |
+| --- | ---: | --- | --- |
+| 1 | 2 half-moves | 6…axb4 | Black on move 40 |
+| 2 | 2 half-moves | 6…axb4 | Black on move 40 |
+| 3 | 1 half-move | 6…a3 | White on move 26 |
+
+The first two games were identical from start to finish. In the third, Black ran out of time before it could finish looking at White’s replies. Black was **Variant Search**. It never called the network.
+
+I went back to the first move that differed in each of the 23 starts where the games went separate ways. The hybrid made that move 16 times and Variant Search made it seven times. In 22 cases the search got one half-move ahead in one round and two in another. In the other case it was two versus three. With the clock off, I could reproduce all 69 choices at their recorded depths.
+
+That puts the [two extra wins after speeding up the network](#what-did-the-hybrid-do-with-the-extra-time) in perspective. I’d keep Normal for seeing what happens in the game. To find out whether showing the network the rules helps, I’d give both players a fixed search depth and change just the five rule inputs.
+
+[All 96 games and timings](../experiments/results/friendly-fire-kamikaze-v1/normal-repeat.json) · [Repeat the experiment](training.md#repeat-the-same-games-at-normal)
+
 ## What did the hybrid do with the extra time?
 
 **December 16, 2026.** It spotted mate in one, put a bishop in the way, then moved the bishop.

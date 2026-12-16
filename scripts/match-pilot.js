@@ -17,6 +17,7 @@ const modelDir = path.join(root, "ml/experiments/friendly-fire-kamikaze-models")
 const pilotDir = path.join(root, "ml/experiments/normal-pilot-v2");
 const extendedDir = path.join(root, "ml/experiments/normal-pilot-v3");
 const wrapDir = path.join(root, "ml/experiments/normal-wrap");
+const repeatDir = path.join(root, "ml/experiments/normal-repeat");
 const depthDir = path.join(root, "ml/experiments/depth3-wrap");
 const normalReport = path.join(root, "experiments/results/friendly-fire-kamikaze-v1/normal-wrap.json");
 const previousReport = path.join(root, "experiments/results/friendly-fire-kamikaze-v1/normal-pilot-repetition.json");
@@ -32,6 +33,13 @@ const openings = [
   [22, 55, "d2d4 g8f6 g1f3 g7g6"],
   [26, 53, "e2e4 c7c5 g1f3 d7d6"]
 ];
+const extraOpenings = [
+  "b2b3 e7e5 c1b2 b8c6",
+  "f2f4 d7d5 g1f3 g8f6",
+  "g2g3 d7d5 f1g2 e7e5",
+  "b1c3 d7d5 e2e4 d5d4"
+];
+const wrapOrder = [[22, "w"], [18, "w"], [18, "b"], [22, "b"]];
 
 function schedule() {
   const jobs = [];
@@ -50,19 +58,39 @@ function schedule() {
 function wrapInputs() {
   // Both masks have Kamikaze and Jump pawns. Rotate the four games so each
   // combination of rule and colour runs first once, and last once.
-  const order = [[22, "w"], [18, "w"], [18, "b"], [22, "b"]];
   const jobs = [];
   const seed = 55;
   const mode = "rules";
   for (const [i, [, , moves]] of openings.entries()) {
     const opening = moves.split(" ");
-    for (let j = 0; j < order.length; j++) {
-      const [mask, side] = order[(i + j) % order.length];
+    for (let j = 0; j < wrapOrder.length; j++) {
+      const [mask, side] = wrapOrder[(i + j) % wrapOrder.length];
       jobs.push({gameId: [opening[0], mask, seed, mode, side].join("-"), mask, seed, opening, mode, side});
     }
   }
   return {jobs, openings: jobs.map(job => job.opening),
     settings: {...settings, maxPlies: 240, bareKingsDraw: true, comparison: "wrap"}};
+}
+
+// Play every start once per round. Each block of eight includes every
+// opening and two games of each rule/colour combination. Move each start
+// to a different block and a different slot on each successive pass.
+function repeatInputs() {
+  const pool = [...openings.map(([, , line]) => line), ...extraOpenings];
+  const limits = {...wrapInputs().settings, comparison: "repeat", rounds: 3};
+  const jobs = [];
+  for (let r = 0; r < limits.rounds; r++) {
+    for (let block = 0; block < wrapOrder.length; block++) {
+      for (let slot = 0; slot < pool.length; slot++) {
+        const i = (slot + 2 * r) % pool.length;
+        const opening = pool[i].split(" ");
+        const [mask, side] = wrapOrder[(i + block + r) % wrapOrder.length];
+        const gameId = ["r" + (r + 1), opening[0], mask, 55, "rules", side].join("-");
+        jobs.push({gameId, round: r + 1, mask, seed: 55, opening, mode: "rules", side});
+      }
+    }
+  }
+  return {jobs, openings: jobs.map(job => job.opening), settings: limits};
 }
 
 function depthInputs() {
@@ -126,6 +154,7 @@ function inputs(extend) {
 }
 
 function inputsForPlan(plan) {
+  if (plan.settings.comparison === "repeat") return repeatInputs();
   if (plan.settings.maxDepth !== undefined) return depthInputs();
   return plan.settings.comparison === "wrap" ? wrapInputs() : inputs(Boolean(plan.parentSha256));
 }
@@ -133,7 +162,7 @@ function inputsForPlan(plan) {
 function checkPlan(plan, input) {
   const reference = input.baseline || input.parent;
   if (!isDeepStrictEqual(plan.jobs, input.jobs) || !isDeepStrictEqual(plan.settings, input.settings) ||
-      (input.settings.comparison === "wrap" && plan.repetitionAware !== true) ||
+      (input.settings.comparison && plan.repetitionAware !== true) ||
       plan.baselineSha256 !== input.baselineSha256 || plan.parentSha256 !== input.parentSha256 ||
       (reference && (!plan.repetitionAware || plan.node !== reference.node ||
         !isDeepStrictEqual(plan.models, reference.models)))) {
@@ -201,7 +230,7 @@ function tally(records, limits = settings) {
 }
 
 function summarize(records, limits = settings) {
-  const wrap = limits.comparison === "wrap";
+  const wrap = limits.comparison === "wrap" || limits.comparison === "repeat";
   const masks = wrap ? [22, 18] : openings.map(([mask]) => mask);
   return {
     totals: tally(records, limits),
@@ -234,9 +263,8 @@ async function run(command, dir) {
   const building = command !== "verify";
   const planFile = path.join(dir, "plan.json");
   const reportFile = path.join(dir, "results.json");
-  const input = command === "depth3" ? depthInputs() : building
-    ? (command === "wrap" ? wrapInputs() : inputs(command === "extend"))
-    : inputsForPlan(read(planFile));
+  const comparison = {depth3: depthInputs, wrap: wrapInputs, repeat: repeatInputs}[command];
+  const input = !building ? inputsForPlan(read(planFile)) : comparison ? comparison() : inputs(command === "extend");
   const {jobs, settings: limits, parentSha256, baselineSha256} = input;
   let training;
   let pairs;
@@ -295,7 +323,7 @@ async function run(command, dir) {
   const report = summarize(records, limits);
   if (building) write(reportFile, report);
   if (!isDeepStrictEqual(report, read(reportFile))) throw new Error("Results disagree with the saved games");
-  console.table({all: report.totals, ...(limits.comparison === "wrap" ? report.byMask : report.byMode)});
+  console.table({all: report.totals, ...(limits.comparison ? report.byMask : report.byMode)});
   console.log("Verified", records.length, "games in", dir);
 }
 
@@ -305,11 +333,12 @@ if (require.main === module && parentPort) {
   parentPort.postMessage(play(job, pair, limits, job.opening));
 } else if (require.main === module) {
   const [command = "plan", out, ...extra] = process.argv.slice(2);
-  if (extra.length || !["plan", "run", "extend", "wrap", "depth3", "verify"].includes(command)) {
-    throw new Error("Use plan, run, extend, wrap, depth3 or verify with an optional output directory.");
+  if (extra.length || !["plan", "run", "extend", "wrap", "depth3", "repeat", "verify"].includes(command)) {
+    throw new Error("Use plan, run, extend, wrap, depth3, repeat or verify with an optional output directory.");
   }
   if (command === "plan") console.log(JSON.stringify({settings, repetitionAware, jobs: schedule()}, null, 2));
-  else run(command, out || ({extend: extendedDir, wrap: wrapDir, depth3: depthDir}[command] || pilotDir));
+  else run(command, out || ({extend: extendedDir, wrap: wrapDir, depth3: depthDir, repeat: repeatDir}[command] || pilotDir));
 }
 
-module.exports = {settings, schedule, candidateOptions, verifyGame, summarize, inputs, wrapInputs, inputsForPlan, checkPlan, tally};
+module.exports = {settings, schedule, candidateOptions, verifyGame, summarize, inputs, wrapInputs, repeatInputs,
+  inputsForPlan, checkPlan, tally};

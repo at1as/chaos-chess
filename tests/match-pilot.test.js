@@ -3,9 +3,10 @@ const assert = require("node:assert/strict");
 const {ChessGame, analyzeState, createStateFromPieces} = require("../src/engine.js");
 const {decodeGame, maskFor, playMove, rulesFor} = require("../src/challenges.js");
 const {completedScore, matchStatus, playMatch, positionKey} = require("../scripts/match-play.js");
-const {schedule, settings, candidateOptions, verifyGame, summarize, inputsForPlan, wrapInputs,
+const {schedule, settings, candidateOptions, verifyGame, summarize, inputsForPlan, wrapInputs, repeatInputs,
   checkPlan, tally} = require("../scripts/match-pilot.js");
 const {countPairs, auditGame, compareWithNormal} = require("../scripts/report-match-pilot.js");
+const {compareRepeats, replayChanges} = require("../scripts/repeat-analysis.js");
 
 test("the initial position counts, the second appearance plays on and the third stops", () => {
   const cycle = ["g1f3", "g8f6", "f3g1", "f6g8"];
@@ -106,6 +107,82 @@ test("the fixed-depth run changes only the search budget and pins the Normal ref
   }
 });
 
+test("each Normal round covers the same 32 starts, rotating both order and colour", () => {
+  const input = repeatInputs();
+  const {jobs, settings: limits} = input;
+  const original = wrapInputs();
+  assert.deepEqual(limits, {...original.settings, comparison: "repeat", rounds: 3});
+  assert.equal(jobs.length, 96);
+  assert.equal(new Set(jobs.map(j => j.gameId)).size, 96);
+  const plan = {jobs, settings: limits, repetitionAware: true};
+  checkPlan(plan, inputsForPlan(plan));
+  assert.throws(() => checkPlan({...plan, repetitionAware: false}, input));
+  assert.throws(() => checkPlan({...plan, jobs: jobs.slice().reverse()}, input));
+  const slots = new Map();
+  for (let round = 1; round <= 3; round++) {
+    const group = jobs.filter(j => j.round === round);
+    assert.equal(group.length, 32);
+    assert.equal(new Set(group.map(j => j.opening.join("."))).size, 8);
+    const boards = new Set();
+    for (const [i, job] of group.entries()) {
+      assert.ok(job.seed === 55 && job.mode === "rules" && job.opening.length === 4);
+      const game = decodeGame([job.mask, ...job.opening].join("."));
+      assert.equal(game.analysis.status, "active");
+      assert.equal(game.state.turn, "w");
+      const key = positionKey(game) + job.side;
+      boards.add(key);
+      if (!slots.has(key)) slots.set(key, []);
+      slots.get(key).push(i);
+    }
+    assert.equal(boards.size, 32);
+    for (const job of original.jobs) {
+      const gameId = "r" + round + "-" + job.gameId;
+      assert.deepEqual(group.find(j => j.gameId === gameId), {...job, round, gameId});
+    }
+    for (let start = 0; start < group.length; start += 8) {
+      const block = group.slice(start, start + 8);
+      assert.equal(new Set(block.map(j => j.opening.join("."))).size, 8);
+      for (const mask of [18, 22]) for (const side of ["w", "b"]) {
+        assert.equal(block.filter(j => j.mask === mask && j.side === side).length, 2);
+      }
+    }
+  }
+  assert.equal(slots.size, 32);
+  for (const indices of slots.values()) {
+    assert.equal(new Set(indices.map(i => i % 8)).size, 3);
+    assert.equal(new Set(indices.map(i => Math.floor(i / 8))).size, 3);
+  }
+});
+
+test("clock comparisons distinguish a new line, a changed result and an unfinished game", () => {
+  const game = (round, last, depth, status, winner = null) => ({
+    mask: 18, opening: ["e2e4", "e7e5"], mode: "rules", seed: 55, side: "w", round,
+    replay: "18.e2e4.e7e5.g1f3." + last, plies: 4, searchDepths: depth, elapsedMs: [615, 607], status, winner
+  });
+  const a = game(1, "b8c6", "23", "checkmate", "w");
+  const b = game(2, "g8f6", "32", "checkmate", "b");
+  const c = game(3, "d7d6", "21", "repetition");
+  const {totals, comparisons, starts} = compareRepeats([c, a, b], 3);
+  assert.deepEqual(totals, {starts: 1, depthVaried: 1, changedMoves: 1, changedOutcome: 1,
+    allScored: 0, mixedCompletion: 1, noneScored: 0, changedScore: 1, oppositeWinners: 1});
+  assert.deepEqual(comparisons, {pairs: 3, sameReplay: 0, bothScored: 1, changedScore: 1,
+    oppositeWinners: 1, oneScored: 2, neitherScored: 0});
+  assert.deepEqual(starts[0].first, {ply: 4, player: "search",
+    choices: ["b8c6", "g8f6", "d7d6"], depths: [3, 2, 1]});
+  const same = compareRepeats([a, {...a, round: 2, searchDepths: "33"}, {...a, round: 3}], 3);
+  assert.equal(same.totals.depthVaried, 1);
+  assert.equal(same.totals.changedMoves, 0);
+  assert.equal(same.comparisons.sameReplay, 3);
+  const draw = compareRepeats([a, {...b, status: "bareKings", winner: null}, {...c, status: "stalemate"}], 3);
+  assert.equal(draw.comparisons.bothScored, 3);
+  assert.equal(draw.comparisons.changedScore, 2);
+  assert.equal(draw.comparisons.oppositeWinners, 0);
+  assert.throws(() => compareRepeats([a, a, c], 3));
+  assert.throws(() => compareRepeats([a, b], 3));
+  assert.throws(() => compareRepeats([a, {...b, side: "b"}, c], 3));
+  assert.throws(() => compareRepeats([a, b, {...c, searchDepths: "2"}], 3));
+});
+
 test("the depth comparison scores only starts that finish under both budgets", () => {
   const row = (gameId, side, status, winner = null) => ({gameId, side, status, winner});
   const baseline = {settings, games: [row("a", "b", "checkmate", "w"), row("b", "w", "bareKings"),
@@ -171,7 +248,7 @@ function checkReplays(pilot) {
   assert.deepEqual(pilot.models, training.runs.map(({file, sha256}) => ({file, sha256})));
   assert.equal(pilot.games.length, jobs.length);
   assert.equal(pilot.distinctReplays, new Set(pilot.games.map(g => g.replay)).size);
-  const records = pilot.games.map(({status, winner, plies, replay, ...job}, i) => {
+  const records = pilot.games.map(({status, winner, plies, replay, searchDepths, elapsedMs, ...job}, i) => {
     assert.deepEqual(job, jobs[i]);
     const [mask, ...moves] = replay.split(".");
     assert.equal(Number(mask), job.mask);
@@ -300,4 +377,42 @@ test("the faster network replays all 16 Normal starts and finishes the same 11 p
     win: {win: 2, loss: 1}, loss: {win: 3, loss: 5},
     moveLimit: {repetition: 2, loss: 1}, repetition: {loss: 2}
   });
+});
+
+test("the saved Normal rounds reproduce every terminal position, paired result and shared history", () => {
+  const report = require("../experiments/results/friendly-fire-kamikaze-v1/normal-repeat.json");
+  const reference = require("../experiments/results/friendly-fire-kamikaze-v1/normal-wrap-sparse.json");
+  assert.equal(report.node, reference.node);
+  assert.equal(report.repetitionAware, true);
+  const records = checkReplays(report);
+  assert.deepEqual(report.variation, compareRepeats(report.games, report.settings.rounds));
+  assert.equal(report.variation.totals.starts, 32);
+  assert.equal(report.variation.totals.allScored, 19);
+  assert.deepEqual(report.variation.matchedRounds.map(r => [r.wins, r.losses]), [[9, 10], [8, 11], [7, 12]]);
+  assert.equal(report.variation.comparisons.pairs, 96);
+  assert.equal(report.variation.comparisons.bothScored, 64);
+  assert.equal(report.variation.comparisons.oppositeWinners, 16);
+  assert.equal(report.rounds.length, 3);
+  for (const [i, row] of report.rounds.entries()) {
+    const round = records.filter(r => r.job.round === i + 1);
+    assert.deepEqual(row, {round: i + 1, ...tally(round, report.settings), pairsFinished: countPairs(round)});
+  }
+  const depths = {hybrid: {}, search: {}};
+  for (const {searchDepths, side} of report.games) {
+    for (const [i, depth] of [...searchDepths].entries()) {
+      const counts = (i % 2 ? "b" : "w") === side ? depths.hybrid : depths.search;
+      counts[depth] = (counts[depth] || 0) + 1;
+    }
+  }
+  assert.deepEqual(report.depths, depths);
+});
+
+test("plain search reproduces both Black replies in the f4 games without calling a network", () => {
+  const {games, settings} = require("../experiments/results/friendly-fire-kamikaze-v1/normal-repeat.json");
+  const group = games.filter(g => g.opening[0] === "f2f4" && g.mask === 18 && g.side === "w");
+  const variation = compareRepeats(group, settings.rounds);
+  assert.deepEqual(variation.starts[0].first, {ply: 12, player: "search",
+    choices: ["a5b4", "a5b4", "a5a3"], depths: [2, 2, 1]});
+  const result = replayChanges({games: group, settings, variation}, () => assert.fail("Unexpected network call"));
+  assert.deepEqual(result, {positions: 1, decisions: 3});
 });

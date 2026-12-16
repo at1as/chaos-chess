@@ -186,6 +186,34 @@ This rebuilds the shared history up to each of the 15 changes. With the clock of
 
 You can check the archived games and timings without model files or the old source using `node --test tests/match-pilot.test.js tests/normal-depth.test.js`.
 
+## Repeat the same games at Normal
+
+I kept the four openings from the [Wrap around comparison](#try-the-same-openings-with-and-without-wrap-around) and picked four more before playing any games.
+
+| Original | Added |
+| --- | --- |
+| 1. c4 e5 2. Nc3 Nf6 | 1. b3 e5 2. Bb2 Nc6 |
+| 1. Nf3 d5 2. g3 Nc6 | 1. f4 d5 2. Nf3 Nf6 |
+| 1. d4 Nf6 2. Nf3 g6 | 1. g3 d5 2. Bg2 e5 |
+| 1. e4 c5 2. Nf3 d6 | 1. Nc3 d5 2. e4 d4 |
+
+Each opening gets four games per round. I switch Wrap around on and off and give ML Hybrid each colour. Kamikaze and Jump pawns stay on. That makes 32 starts. I play each from scratch in three rounds, rotating the order. No games carry over from earlier runs.
+
+Use the [same six trained models](variant-results.md#repeat-the-experiment). Only the rules-aware network from seed 55 plays. It supplies 10% of the hybrid’s evaluation. Both players get Normal’s 600 ms per move, the game history and up to 120 moves apiece.
+
+```sh
+node --max-old-space-size=464 --max-semi-space-size=16 scripts/match-pilot.js repeat
+node scripts/match-pilot.js verify ml/experiments/normal-repeat
+node scripts/report-match-pilot.js ml/experiments/normal-repeat > ml/experiments/normal-repeat/report.json
+node scripts/repeat-analysis.js ml/experiments/normal-repeat/report.json
+```
+
+The runner plays one game at a time. I used Node.js 20.19.0 on an M1 Pro. The games took about 63 minutes. The first command saves each game and resumes after an interruption. Verification replays the moves without searching. The last command restores each position where the three games first diverged. It turns off the clock and checks each choice at the depth recorded in that round.
+
+In the [saved report](../experiments/results/friendly-fire-kamikaze-v1/normal-repeat.json), `searchDepths` has one digit per turn after the prescribed opening. The matching `elapsedMs` entries include setup time, rounded to the nearest millisecond. In `variation.starts`, `first.ply` counts from White’s first move, including the opening. I only compare depths up to and including the first difference, while the board and its history are identical across rounds.
+
+`variation.matchedRounds` counts only the starts that scored in all three rounds. Each start also gives three comparisons between rounds (1 vs 2, 1 vs 3, 2 vs 3). These share games. In `variation.comparisons`, `bothScored` counts comparisons where both games ended in checkmate, stalemate or bare kings. A win becoming a draw counts as a changed score. Only a win becoming a loss or vice versa counts towards `oppositeWinners`. Repetitions and move limits stay unscored.
+
 ## Other experiments
 
 These use the teacher-labelled `ml/datasets/selfplay.jsonl` from the two batches above.
