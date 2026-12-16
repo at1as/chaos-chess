@@ -1,5 +1,26 @@
 # Experiment Log
 
+## What happens when I hide the rules?
+
+**December 16, 2026.** White is trying to decide whether to push the g-pawn or bring out a knight. My engine gives the pawn move a lead of less than a tenth of a point. Under Kamikaze I [value a pawn at 92](../src/computer-engines.js#L135).
+
+This was move 13 of a game with Friendly fire and Kamikaze. I’d kept every combination of those two rules out of training. I went back to that position and asked the same network to help pick a move, first with the rules and then with all five rule inputs set to zero.
+
+| What the hybrid scored | 13. g4 | 13. Ne2 | How the game ended |
+| --- | ---: | ---: | --- |
+| With the flags | **−134.98** | −135.08 | [White won on move 36](../experiments/results/friendly-fire-kamikaze-v1/unseen-depth2.json#L935) |
+| Without the flags | −139.37 | **−138.12** | [Black won on move 34](../experiments/results/friendly-fire-kamikaze-v1/unseen-depth2.json#L936) |
+
+I can make the opposite case just as easily. Add Wrap around and Two-way pawns, start with 1. Nf3 and give the hybrid Black. With the flags it played [4…Qf6 and lost](../experiments/results/friendly-fire-kamikaze-v1/unseen-depth2.json#L945). Without them it played [4…Bg4 and won](../experiments/results/friendly-fire-kamikaze-v1/unseen-depth2.json#L946). The bishop edged out the queen by 0.0017.
+
+Those are the first moves where the games differed. The network still got a vote on every subsequent turn, so I can’t pin either result on a single move.
+
+I played **256 games** against Variant Search, covering every held-out combination, eight openings and both colours. The hybrid used the same weights from seed 55 throughout. Both players finished a two-ply search on all 37,038 turns after the openings.
+
+Only 49 starts finished both ways. The hybrid scored 15½ points with the flags and 14 without. Take out the games that started 1. Nc3 and the lead changes hands.
+
+[Results by variant and opening](variant-results.md#does-it-win-more-games) · [Check the moves](training.md#play-the-eight-unseen-variants)
+
 ## What if I play the same game three times?
 
 **December 16, 2026.** ML Hybrid won nine games. I played them all again and it won 13. I hadn’t changed anything.

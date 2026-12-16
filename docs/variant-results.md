@@ -22,7 +22,7 @@ Had I stopped after switching off the five inputs, I’d have concluded that tel
 
 There’s a catch with comparing the two columns. Every game on the right has Kamikaze switched on. The handwritten evaluation also had an easier time with those positions. I’d be reluctant to claim that the networks got better at variants they’d never seen.
 
-The handwritten evaluation came closest in all eight unseen variants. It also happens to be the function I use at the leaves of the search that supplied the answers. Does adding a network help the engine win? In my [first 24 matches](experiment-log.md#how-many-games-finish-at-normal) under familiar rules, only six games finished. [Giving both players the game history](experiment-log.md#can-the-search-see-a-repetition-coming) brought that up to nine. When I [continued the unfinished games](experiment-log.md#what-happened-to-the-13-unfinished-games), the lead changed hands.
+The handwritten evaluation came closest in all eight unseen variants. It also happens to be the function I use at the leaves of the search that supplied the answers. I went on to [play 256 games under the unseen rules](#does-it-win-more-games).
 
 ## How big was the difference?
 
@@ -39,6 +39,49 @@ Each position counts equally in the first table. I averaged squared errors acros
 Across 2,000 bootstrap samples, the 95% interval for the difference in RMSE (with rules minus trained without) was **+0.0009 to +0.0078** on the unseen combinations and **−0.0020 to +0.0001** on familiar rules. That measures how much the result depends on the games I drew. It keeps the same seeds and the same eight unseen variants. I’ve only tried holding out one pair of rules.
 
 [Errors by variant and seed](../experiments/results/friendly-fire-kamikaze-v1/evaluation.json) · [Validation curves and model checksums](../experiments/results/friendly-fire-kamikaze-v1/training.json)
+
+## Does it win more games?
+
+I played the hybrid against Variant Search using all eight combinations I’d left out of training. Then I took away the network’s five rule inputs and played the same games again. Same weights, same opponent, same colour. The rest of the engine always knew the rules.
+
+I used the network from seed 55 for 10% of the hybrid’s evaluation. Both players looked two half-moves ahead on every turn. I’d already seen [what the clock could do to the result](experiment-log.md#what-if-i-play-the-same-game-three-times).
+
+| What the network saw | Wins | Losses | Bare kings | Repetitions | Move limits |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Board and rules | 21 | 47 | 1 | 16 | 43 |
+| Same board, rule flags set to zero | 18 | 48 | 0 | 17 | 45 |
+
+The two versions played different moves in **104 of 128 starts**. Only 49 starts finished both ways. On those, the flags helped seven times, hurt six times and made no difference to the score 36 times. Five wins became losses and one became a draw when I *added* the flags. Seven losses became wins.
+
+| Extra rules on top of Friendly fire and Kamikaze | Finished both ways | Points with rules | Points with flags off |
+| --- | ---: | ---: | ---: |
+| None | 7 | 1 | 1 |
+| Wrap around | 6 | 1 | 0 |
+| Two-way pawns | 6 | 4 | 4 |
+| Wrap around, two-way pawns | 4 | 0 | 2 |
+| Jump pawns | 7 | 3 | 1 |
+| Wrap around, jump pawns | 6 | 1½ | 3 |
+| Two-way pawns, jump pawns | 8 | 3 | 1 |
+| All three | 5 | 2 | 2 |
+| **Total** | **49** | **15½** | **14** |
+
+I gave the hybrid one point for a win and half for a draw. I left out repetitions and games still going at move 120. In 20 starts only the version with the flags finished, in 17 only the version without them finished, and in 42 neither finished. Requiring both colours to finish under both settings left just 14 opening and variant combinations. On those the hybrid scored 10½ points with the flags and six without.
+
+### How much did the opening matter?
+
+The entire lead disappears if I leave out **1. Nc3 d5 2. e4 d4**. Across the seven matched starts from that opening, telling the network the rules was worth three points. Across the other 42 it cost a point and a half.
+
+The overall difference was **+3.1 percentage points**. I resampled the eight openings 10,000 times, keeping both colours and all the variants together. The middle 95% ran from **−7.9 to +18.9 percentage points**. That’s a lot of room on either side of zero. I can tell the network uses the flags. I can’t tell yet whether they help it win.
+
+This only tests what happens when I hide the rules from a network trained with them. I haven’t played the [networks trained without them](#how-big-was-the-difference) against this opponent under the unseen rules.
+
+### Did anyone actually take their own pieces?
+
+I went back through all 37,038 turns after the openings. The hybrid could take one of its own pieces on 4,406 turns with the flags and 4,379 without. Variant Search had the option on another 9,163 turns.
+
+**Nobody did it once.** That’s generally sensible when you lose both pieces. But what if taking my own pawn opens a file for my rook and sets up mate just beyond the search depth? I’d like to try those positions directly.
+
+[Two moves that changed](experiment-log.md#what-happens-when-i-hide-the-rules) · [Games and paired scores](../experiments/results/friendly-fire-kamikaze-v1/unseen-depth2.json) · [Run the matches](training.md#play-the-eight-unseen-variants)
 
 ## Repeat the experiment
 

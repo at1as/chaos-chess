@@ -3,10 +3,11 @@ const assert = require("node:assert/strict");
 const {ChessGame, analyzeState, createStateFromPieces} = require("../src/engine.js");
 const {decodeGame, maskFor, playMove, rulesFor} = require("../src/challenges.js");
 const {completedScore, matchStatus, playMatch, positionKey} = require("../scripts/match-play.js");
-const {schedule, settings, candidateOptions, verifyGame, summarize, inputsForPlan, wrapInputs, repeatInputs,
+const {schedule, settings, candidateOptions, verifyGame, summarize, inputsForPlan, wrapInputs, repeatInputs, unseenInputs,
   checkPlan, tally} = require("../scripts/match-pilot.js");
 const {countPairs, auditGame, compareWithNormal} = require("../scripts/report-match-pilot.js");
 const {compareRepeats, replayChanges} = require("../scripts/repeat-analysis.js");
+const {pairGames, compareInputs, pairedScores, openingInterval, friendlyFireUsage} = require("../scripts/unseen-analysis.js");
 
 test("the initial position counts, the second appearance plays on and the third stops", () => {
   const cycle = ["g1f3", "g8f6", "f3g1", "f6g8"];
@@ -207,6 +208,72 @@ test("masking keeps the actual board rules intact and passes the right perspecti
   assert.equal(maskFor(state.rules), 14);
 });
 
+test("the unseen games cross every earlier opening with both colours and both inputs", () => {
+  const {encodeCanonicalStateVector} = require("../src/position-encoder.js");
+  const input = unseenInputs();
+  const {jobs, settings: limits} = input;
+  const previous = require("../experiments/results/friendly-fire-kamikaze-v1/normal-repeat.json");
+  const plan = {jobs, settings: limits, repetitionAware: true, models: previous.models};
+  checkPlan(plan, inputsForPlan(plan));
+  assert.throws(() => checkPlan({...plan, models: []}, input));
+  assert.throws(() => checkPlan({...plan, repetitionAware: false}, input));
+  assert.throws(() => checkPlan({...plan, settings: {...limits, moveTime: 600}}, input));
+  assert.deepEqual(limits, {...wrapInputs().settings, comparison: "unseen", maxDepth: 2, moveTime: 0});
+  assert.equal(jobs.length, 256);
+  assert.equal(new Set(jobs.map(j => j.gameId)).size, 256);
+  const lines = new Set(previous.games.map(g => g.opening.join(".")));
+  const boards = new Set();
+  for (const mask of [3, 7, 11, 15, 19, 23, 27, 31]) {
+    for (const line of lines) {
+      const group = jobs.filter(j => j.mask === mask && j.opening.join(".") === line);
+      assert.deepEqual(group.map(j => j.mode + j.side).sort(), ["maskedb", "maskedw", "rulesb", "rulesw"]);
+      assert.ok(group.every(j => j.seed === 55));
+      const game = decodeGame(mask + "." + line);
+      assert.equal(game.analysis.status, "active");
+      assert.ok(game.state.rules.friendlyFire && game.state.rules.kamikaze);
+      const key = positionKey(game);
+      boards.add(key);
+      const pair = {rules: encodeCanonicalStateVector};
+      const full = candidateOptions(pair, "rules").leafEvaluator(game.state);
+      const masked = candidateOptions(pair, "masked").leafEvaluator(game.state);
+      assert.equal(full.length, 842);
+      assert.deepEqual(masked, full.slice(0, -5).concat([0, 0, 0, 0, 0]));
+      assert.equal(positionKey(game), key);
+    }
+  }
+  assert.equal(boards.size, 64);
+});
+
+test("the rule input comparison scores matched games and keeps draws separate from unfinished games", () => {
+  const {jobs, settings: limits} = unseenInputs();
+  const game = (i, status, winner = null) => {
+    const job = jobs[i];
+    const moves = i % 4 < 2 ? ["d2d4", "e2e4"] : ["d2d4.c7c5", "d2d4.d7d5"];
+    return {...job, status, winner, replay: [job.mask, ...job.opening, moves[i % 2]].join(".")};
+  };
+  const games = [game(0, "checkmate", "w"), game(1, "bareKings"), game(2, "checkmate", "w"),
+    game(3, "checkmate", "b"), game(4, "repetition"), game(5, "checkmate", "b"),
+    game(6, "stalemate"), game(7, "moveLimit")];
+  const report = compareInputs(games.slice().reverse(), limits);
+  assert.equal(report.rules.finished, 3);
+  assert.equal(report.masked.finished, 3);
+  assert.deepEqual(report.matched, {gamesPerMode: 2, rules: {wins: 1, losses: 1, draws: 0},
+    masked: {wins: 1, losses: 0, draws: 1}, better: 1, worse: 1, same: 0, net: -0.5, difference: -0.25});
+  assert.equal(report.bothColours.rules.games, 2);
+  assert.deepEqual(report.completion, {both: 2, rulesOnly: 1, maskedOnly: 1, neither: 0});
+  assert.equal(report.byOpening.find(o => o.matched.gamesPerMode === 2).differenceWithout, null);
+  assert.equal(report.byMask[jobs[4].mask].matched.difference, null);
+  assert.deepEqual(report.bootstrap.difference95, [-0.25, -0.25]);
+  assert.ok(report.bootstrap.scoredDraws < report.bootstrap.draws);
+  const empty = pairGames(games.slice(4));
+  assert.equal(pairedScores(empty).difference, null);
+  assert.equal(openingInterval(empty, 10).difference95, null);
+  assert.throws(() => pairGames(games.slice(1)), /Missing/);
+  assert.throws(() => pairGames([...games, games[0]]), /Duplicate/);
+  assert.throws(() => pairGames([games[2], {...games[3], replay: games[3].replay.replace("d2d4", "e2e4")}]), /Plain search/);
+  assert.throws(() => compareInputs(games.slice(0, 2), limits));
+});
+
 test("the pilot replays saved moves and rejects stale jobs, false scores and incomplete games", () => {
   const job = {...schedule()[0], mask: 0, opening: []};
   const result = playMatch({rules: rulesFor(0), gameId: job.gameId, maxPlies: 4,
@@ -279,9 +346,11 @@ function checkReplays(pilot) {
     }
     assert.deepEqual(pilot.audit, pilot.games.map(auditGame));
   }
-  if (limits.maxDepth) {
+  if (input.baseline) {
     assert.equal(pilot.baselineSha256, input.baselineSha256);
     assert.deepEqual(pilot.vsNormal, compareWithNormal(records, input.baseline, limits));
+  }
+  if (limits.maxDepth) {
     for (const role of ["hybrid", "search"]) {
       const moves = pilot.games.reduce((sum, g) => {
         const count = g.plies - g.opening.length;
@@ -415,4 +484,51 @@ test("plain search reproduces both Black replies in the f4 games without calling
     choices: ["a5b4", "a5b4", "a5a3"], depths: [2, 2, 1]});
   const result = replayChanges({games: group, settings, variation}, () => assert.fail("Unexpected network call"));
   assert.deepEqual(result, {positions: 1, decisions: 3});
+});
+
+test("all held-out matches replay at the requested depth and reproduce the paired scores", () => {
+  const report = require("../experiments/results/friendly-fire-kamikaze-v1/unseen-depth2.json");
+  const {games, settings: limits, inputComparison: result} = report;
+  assert.equal(report.repetitionAware, true);
+  assert.deepEqual(limits, unseenInputs().settings);
+  checkReplays(report);
+  assert.deepEqual(compareInputs(games, limits), result);
+  assert.deepEqual(friendlyFireUsage(games), report.friendlyFire);
+  assert.deepEqual(result.rules, report.byMode.rules);
+  assert.deepEqual(result.masked, report.byMode.masked);
+  assert.deepEqual(result.completion, {both: 49, rulesOnly: 20, maskedOnly: 17, neither: 42});
+  assert.equal(result.changedLine, 104);
+  assert.equal(result.matched.net, 1.5);
+  assert.equal(result.bothColours.matched.gamesPerMode, 28);
+  const nc3 = result.byOpening.find(row => row.opening.startsWith("b1c3"));
+  assert.equal(nc3.matched.net, 3);
+  assert.equal(nc3.differenceWithout, -1.5 / 42);
+  assert.ok(result.bootstrap.difference95[0] < 0 && result.bootstrap.difference95[1] > 0);
+});
+
+test("the friendly fire audit counts opportunities, actual captures and skips the opening", () => {
+  const row = {opening: ["c2c4"], side: "w", mode: "rules", replay: "3.c2c4.g8e7.d1e2.f8c5"};
+  assert.deepEqual(friendlyFireUsage([row]), {
+    rules: {turns: 1, available: 1, played: 1},
+    masked: {turns: 0, available: 0, played: 0},
+    search: {turns: 2, available: 2, played: 1}
+  });
+});
+
+test("the first changed moves match the archived replays and their root scores", () => {
+  const fs = require("node:fs");
+  const {games} = require("../experiments/results/friendly-fire-kamikaze-v1/unseen-depth2.json");
+  const file = require.resolve("../experiments/results/friendly-fire-kamikaze-v1/unseen-depth2-choices.jsonl");
+  const rows = fs.readFileSync(file, "utf8").trim().split("\n").map(line => JSON.parse(line));
+  const changed = pairGames(games).filter(p => p.first);
+  assert.equal(rows.length, changed.length);
+  for (const [i, {rules, first}] of changed.entries()) {
+    const {scores, ...row} = rows[i];
+    assert.deepEqual(row, {gameId: rules.gameId, ...first});
+    for (const [mode, other] of [["rules", "masked"], ["masked", "rules"]]) {
+      const selected = scores[mode][first[mode]];
+      const alternative = scores[mode][first[other]];
+      assert.ok(Number.isFinite(selected) && Number.isFinite(alternative) && selected >= alternative);
+    }
+  }
 });

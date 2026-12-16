@@ -17,7 +17,9 @@ I’ve now [generated and checked 95,808 positions](variant-dataset.md#the-first
 ## Then, ask two separate questions
 
 1. **Can it score unfamiliar positions?** I [compared six networks and the handwritten evaluation](variant-results.md) against a two-ply search. The handwritten scores came closest on all eight unseen combinations.
-2. **Does it play better?** Give ML Hybrid and Variant Search the same time per move. Start from the same positions, swap colours and run one game at a time. Repeat with the network’s five rule inputs set to zero. The rest of the engine always gets the actual rules.
+2. **Does it play better?** I [played 256 games under the eight unseen combinations](variant-results.md#does-it-win-more-games). Turning on the five flags changed the moves in 104 of 128 starts. It was worth 1½ points across the 49 that finished both ways. One opening accounted for more than the entire lead.
+
+## Why I turned off the clock
 
 I tried [24 games under familiar rules](experiment-log.md#how-many-games-finish-at-normal) with the network supplying 10% of the evaluation and 600 ms per move. Only one pair finished in both colours. After [giving the search the game history](experiment-log.md#can-the-search-see-a-repetition-coming), two pairs finished in both colours. [Extending the games to 120 moves apiece](experiment-log.md#what-happened-to-the-13-unfinished-games) and scoring bare kings as a draw brought that up to five pairs out of 12.
 
@@ -29,7 +31,7 @@ I [timed both engines on 96 of the same boards](experiment-log.md#how-much-time-
 
 I [doubled the opening pool and played each start three times](experiment-log.md#what-if-i-play-the-same-game-three-times) with the same code and weights. Eight of the 32 starts produced both a win and a loss for the hybrid. I could reproduce every first change of move by turning off the clock and using the depth the player reached in that round.
 
-I’d use a fixed depth to test how much the five rule inputs help, then try Normal to see how it plays under time pressure. All 96 games used familiar rules. I haven’t run matches on the eight unseen variants yet.
+For the unseen games I kept those eight openings, set both players to two half-moves and turned off the clock. I switched the rule inputs on and off for the same network. Next I’d try the network trained without those inputs and see how much the answer depends on the training seed.
 
 ## What I’d publish
 

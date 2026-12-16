@@ -214,6 +214,30 @@ In the [saved report](../experiments/results/friendly-fire-kamikaze-v1/normal-re
 
 `variation.matchedRounds` counts only the starts that scored in all three rounds. Each start also gives three comparisons between rounds (1 vs 2, 1 vs 3, 2 vs 3). These share games. In `variation.comparisons`, `bothScored` counts comparisons where both games ended in checkmate, stalemate or bare kings. A win becoming a draw counts as a changed score. Only a win becoming a loss or vice versa counts towards `oppositeWinners`. Repetitions and move limits stay unscored.
 
+## Play the eight unseen variants
+
+The [training split](variant-dataset.md) left out every game with both Friendly fire and Kamikaze. I took the eight openings above and played each under all eight of those combinations. For each opening and variant I gave the hybrid White and Black against Variant Search, then compared two ways of using the same weights.
+
+* `rules` gives the network the five rule flags.
+* `masked` sets those five inputs to zero at every evaluation. The engine still generates moves, checks for mate and scores the board under the real rules.
+
+That gives 128 starts and 256 games. Both players search exactly two half-moves, with no clock and a limit of 120 moves apiece. The rules-aware network from seed 55 supplies 10% of the hybrid’s evaluation. The [separately trained networks](variant-results.md) with no rule inputs sit this one out.
+
+Use the same [trained models](variant-results.md#repeat-the-experiment) as above. The first command plays up to three games at a time and saves each as it finishes. Run it again to resume. Verification replays the moves, checks the outcome and rejects a search that used the fallback or stopped at another depth.
+
+```sh
+node --max-old-space-size=112 --max-semi-space-size=5 scripts/match-pilot.js unseen
+node scripts/match-pilot.js verify ml/experiments/unseen-depth2
+node scripts/report-match-pilot.js ml/experiments/unseen-depth2 > ml/experiments/unseen-depth2/report.json
+node scripts/unseen-analysis.js ml/experiments/unseen-depth2/report.json > ml/experiments/unseen-depth2/choices.jsonl
+```
+
+The last command checks the first move that differed in each pair. It restores the shared game history, runs the two searches again and prints [both moves’ scores under both settings](../experiments/results/friendly-fire-kamikaze-v1/unseen-depth2-choices.jsonl). With the models on disk, `node scripts/unseen-analysis.js` runs the same check on the [saved games](../experiments/results/friendly-fire-kamikaze-v1/unseen-depth2.json). Without the models, `node --test tests/match-pilot.test.js` verifies the replays and recomputes the results from the archive.
+
+In the report, `inputComparison.matched` compares the hybrid’s scores on starts that finished both ways. A win scores one, a draw half and a loss zero. Repetitions and move limits stay unscored. `difference` is the mean score with the flags minus the mean with the flags masked. `bothColours` goes one step further and requires all four games for an opening and variant to finish.
+
+I resample the eight openings with replacement 10,000 times. Each draw keeps both colours, both input settings and all variants for that opening together. I recalculate the matched difference for each sample with at least one scored pair and take the middle 95%. This measures sensitivity to the choice of opening with the same model and variants. In `byOpening`, `differenceWithout` gives the matched difference with just that opening left out.
+
 ## Other experiments
 
 These use the teacher-labelled `ml/datasets/selfplay.jsonl` from the two batches above.

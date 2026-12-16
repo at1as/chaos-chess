@@ -10,6 +10,7 @@ const {ChessGame} = require("../src/engine.js");
 const {bareKings} = require("../src/computer-engines.js");
 const {encodeGame, playMove, rulesFor} = require("../src/challenges.js");
 const {loadModels} = require("./evaluate-variants.js");
+const {makePlan} = require("./variant-experiment.js");
 const {completedScore, matchStatus, playMatch} = require("./match-play.js");
 
 const root = path.resolve(__dirname, "..");
@@ -19,6 +20,7 @@ const extendedDir = path.join(root, "ml/experiments/normal-pilot-v3");
 const wrapDir = path.join(root, "ml/experiments/normal-wrap");
 const repeatDir = path.join(root, "ml/experiments/normal-repeat");
 const depthDir = path.join(root, "ml/experiments/depth3-wrap");
+const unseenDir = path.join(root, "ml/experiments/unseen-depth2");
 const normalReport = path.join(root, "experiments/results/friendly-fire-kamikaze-v1/normal-wrap.json");
 const previousReport = path.join(root, "experiments/results/friendly-fire-kamikaze-v1/normal-pilot-repetition.json");
 const modes = ["rules", "blind", "masked"];
@@ -40,6 +42,9 @@ const extraOpenings = [
   "b1c3 d7d5 e2e4 d5d4"
 ];
 const wrapOrder = [[22, "w"], [18, "w"], [18, "b"], [22, "b"]];
+const openingPool = [...openings.map(([, , line]) => line), ...extraOpenings];
+const unseenModes = ["rules", "masked"];
+const unseenMasks = makePlan(require("../experiments/friendly-fire-kamikaze.json")).splits.unseen.masks;
 
 function schedule() {
   const jobs = [];
@@ -76,14 +81,13 @@ function wrapInputs() {
 // opening and two games of each rule/colour combination. Move each start
 // to a different block and a different slot on each successive pass.
 function repeatInputs() {
-  const pool = [...openings.map(([, , line]) => line), ...extraOpenings];
   const limits = {...wrapInputs().settings, comparison: "repeat", rounds: 3};
   const jobs = [];
   for (let r = 0; r < limits.rounds; r++) {
     for (let block = 0; block < wrapOrder.length; block++) {
-      for (let slot = 0; slot < pool.length; slot++) {
-        const i = (slot + 2 * r) % pool.length;
-        const opening = pool[i].split(" ");
+      for (let slot = 0; slot < openingPool.length; slot++) {
+        const i = (slot + 2 * r) % openingPool.length;
+        const opening = openingPool[i].split(" ");
         const [mask, side] = wrapOrder[(i + block + r) % wrapOrder.length];
         const gameId = ["r" + (r + 1), opening[0], mask, 55, "rules", side].join("-");
         jobs.push({gameId, round: r + 1, mask, seed: 55, opening, mode: "rules", side});
@@ -91,6 +95,30 @@ function repeatInputs() {
     }
   }
   return {jobs, openings: jobs.map(job => job.opening), settings: limits};
+}
+
+// Keep both colours and both input settings together for every opening.
+// Each block of eight openings visits all eight held-out rule combinations.
+function unseenInputs() {
+  const reference = require("../experiments/results/friendly-fire-kamikaze-v1/evaluation.json");
+  if (!isDeepStrictEqual(unseenMasks, reference.unseen.byVariant.map(row => row.mask))) {
+    throw new Error("Expected the eight combinations held out from training");
+  }
+  const jobs = [];
+  for (let block = 0; block < unseenMasks.length; block++) {
+    for (const [i, line] of openingPool.entries()) {
+      const opening = line.split(" ");
+      const mask = unseenMasks[(block + i) % unseenMasks.length];
+      for (const side of ["w", "b"]) {
+        for (const mode of unseenModes) {
+          const gameId = [opening[0], mask, 55, mode, side].join("-");
+          jobs.push({gameId, mask, seed: 55, opening, mode, side});
+        }
+      }
+    }
+  }
+  return {jobs, openings: jobs.map(job => job.opening),
+    settings: {...wrapInputs().settings, comparison: "unseen", maxDepth: 2, moveTime: 0}};
 }
 
 function depthInputs() {
@@ -154,12 +182,19 @@ function inputs(extend) {
 }
 
 function inputsForPlan(plan) {
+  if (plan.settings.comparison === "unseen") return unseenInputs();
   if (plan.settings.comparison === "repeat") return repeatInputs();
   if (plan.settings.maxDepth !== undefined) return depthInputs();
   return plan.settings.comparison === "wrap" ? wrapInputs() : inputs(Boolean(plan.parentSha256));
 }
 
 function checkPlan(plan, input) {
+  if (input.settings.comparison === "unseen") {
+    const training = require("../experiments/results/friendly-fire-kamikaze-v1/training.json");
+    if (!isDeepStrictEqual(plan.models, training.runs.map(({file, sha256}) => ({file, sha256})))) {
+      throw new Error("Unexpected weights for the held-out games");
+    }
+  }
   const reference = input.baseline || input.parent;
   if (!isDeepStrictEqual(plan.jobs, input.jobs) || !isDeepStrictEqual(plan.settings, input.settings) ||
       (input.settings.comparison && plan.repetitionAware !== true) ||
@@ -231,10 +266,12 @@ function tally(records, limits = settings) {
 
 function summarize(records, limits = settings) {
   const wrap = limits.comparison === "wrap" || limits.comparison === "repeat";
-  const masks = wrap ? [22, 18] : openings.map(([mask]) => mask);
+  const unseen = limits.comparison === "unseen";
+  const masks = unseen ? unseenMasks : wrap ? [22, 18] : openings.map(([mask]) => mask);
+  const played = unseen ? unseenModes : wrap ? ["rules"] : modes;
   return {
     totals: tally(records, limits),
-    byMode: Object.fromEntries((wrap ? ["rules"] : modes).map(m => [m, tally(records.filter(r => r.job.mode === m), limits)])),
+    byMode: Object.fromEntries(played.map(m => [m, tally(records.filter(r => r.job.mode === m), limits)])),
     byMask: Object.fromEntries(masks.map(mask => [mask, tally(records.filter(r => r.job.mask === mask), limits)]))
   };
 }
@@ -263,7 +300,7 @@ async function run(command, dir) {
   const building = command !== "verify";
   const planFile = path.join(dir, "plan.json");
   const reportFile = path.join(dir, "results.json");
-  const comparison = {depth3: depthInputs, wrap: wrapInputs, repeat: repeatInputs}[command];
+  const comparison = {depth3: depthInputs, wrap: wrapInputs, repeat: repeatInputs, unseen: unseenInputs}[command];
   const input = !building ? inputsForPlan(read(planFile)) : comparison ? comparison() : inputs(command === "extend");
   const {jobs, settings: limits, parentSha256, baselineSha256} = input;
   let training;
@@ -272,7 +309,7 @@ async function run(command, dir) {
     training = read(path.join(modelDir, "training.json"));
     pairs = loadModels(modelDir, training);
     const hash = createHash("sha256");
-    for (const file of ["match-pilot", "match-play", "ai-common", "evaluate-variants",
+    for (const file of ["match-pilot", "match-play", "ai-common", "evaluate-variants", "variant-experiment",
       "../src/engine", "../src/computer-engines", "../src/challenges", "../src/position-encoder"]) {
       hash.update(fs.readFileSync(path.join(__dirname, file + ".js")));
     }
@@ -323,7 +360,7 @@ async function run(command, dir) {
   const report = summarize(records, limits);
   if (building) write(reportFile, report);
   if (!isDeepStrictEqual(report, read(reportFile))) throw new Error("Results disagree with the saved games");
-  console.table({all: report.totals, ...(limits.comparison ? report.byMask : report.byMode)});
+  console.table({all: report.totals, ...(limits.comparison && limits.comparison !== "unseen" ? report.byMask : report.byMode)});
   console.log("Verified", records.length, "games in", dir);
 }
 
@@ -333,12 +370,13 @@ if (require.main === module && parentPort) {
   parentPort.postMessage(play(job, pair, limits, job.opening));
 } else if (require.main === module) {
   const [command = "plan", out, ...extra] = process.argv.slice(2);
-  if (extra.length || !["plan", "run", "extend", "wrap", "depth3", "repeat", "verify"].includes(command)) {
-    throw new Error("Use plan, run, extend, wrap, depth3, repeat or verify with an optional output directory.");
+  const directories = {extend: extendedDir, wrap: wrapDir, depth3: depthDir, repeat: repeatDir, unseen: unseenDir};
+  if (extra.length || !["plan", "run", "verify", ...Object.keys(directories)].includes(command)) {
+    throw new Error("Use plan, run, extend, wrap, depth3, repeat, unseen or verify with an optional output directory.");
   }
   if (command === "plan") console.log(JSON.stringify({settings, repetitionAware, jobs: schedule()}, null, 2));
-  else run(command, out || ({extend: extendedDir, wrap: wrapDir, depth3: depthDir, repeat: repeatDir}[command] || pilotDir));
+  else run(command, out || directories[command] || pilotDir);
 }
 
-module.exports = {settings, schedule, candidateOptions, verifyGame, summarize, inputs, wrapInputs, repeatInputs,
+module.exports = {settings, schedule, candidateOptions, verifyGame, summarize, inputs, wrapInputs, repeatInputs, unseenInputs,
   inputsForPlan, checkPlan, tally};

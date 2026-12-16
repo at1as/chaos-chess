@@ -10,6 +10,7 @@ const {expandMoveCandidates} = require("../src/computer-engines.js");
 const {decodeGame, playMove} = require("../src/challenges.js");
 const {inputsForPlan, checkPlan, verifyGame, summarize, tally} = require("./match-pilot.js");
 const {compareRepeats} = require("./repeat-analysis.js");
+const {compareInputs, friendlyFireUsage} = require("./unseen-analysis.js");
 
 function finished({status}) {
   return ["checkmate", "stalemate", "bareKings"].includes(status);
@@ -138,16 +139,19 @@ function report(dir) {
     }),
     variation: compareRepeats(games, settings.rounds)
   };
+  const unseen = settings.comparison === "unseen" && {
+    inputComparison: compareInputs(games, settings), friendlyFire: friendlyFireUsage(games)
+  };
   return {settings, repetitionAware: plan.repetitionAware, node: plan.node, source: plan.source, models: plan.models,
     ...results, pairsFinished: countPairs(records), distinctReplays, ...(extension ? {extension} : {depths}),
-    ...comparison, ...repeats, games};
+    ...comparison, ...repeats, ...unseen, games};
 }
 
 if (require.main === module) {
   const dir = process.argv[2] || path.join(__dirname, "../ml/experiments/normal-pilot-v2");
   const result = report(dir);
-  if (result.variation) {
-    // Keep the replay, per-move depths and times together on one line per game.
+  if (result.variation || result.inputComparison) {
+    // Keep the larger reports compact with one line per game.
     const {games, ...summary} = result;
     const header = JSON.stringify(summary, null, 2).slice(0, -2);
     console.log(header + ',\n  "games": [\n' + games.map(g => "    " + JSON.stringify(g)).join(",\n") + "\n  ]\n}");
