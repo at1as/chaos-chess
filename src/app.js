@@ -19,6 +19,9 @@
   const rulesKey = "chaos-chess.variant-settings";
   let puzzles, puzzle, match, mode, pending, shared;
   const params = new URLSearchParams(location.search);
+  // Save positions in the address bar without reporting each move as navigation.
+  // Capture the browser method before the deferred Google tag wraps it.
+  const replaceGameURL = history.replaceState.bind(history);
   const main = document.querySelector("main");
   const defaults = () => read(rulesKey) || {friendlyFire:true};
   const summaries = {
@@ -48,7 +51,7 @@
 
   function setLocation(key, value) {
     const next = url(key, value);
-    if (next !== location.href && location.protocol !== "file:") history.replaceState(null, "", next);
+    if (next !== location.href && location.protocol !== "file:") replaceGameURL(null, "", next);
   }
 
   function ruleText(key) {

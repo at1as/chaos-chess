@@ -48,11 +48,18 @@ def check(page, base):
     expect(square("d1")).to_have_attribute("data-piece", "wk")
     click("example")
     expect(square("d1")).to_have_attribute("data-piece", "wq")
+    # Simulate the deferred analytics tag observing history changes after startup.
+    page.evaluate("""() => {
+        const replace = history.replaceState.bind(history);
+        window.extraViews = 0;
+        history.replaceState = (...args) => { window.extraViews++; replace(...args); };
+    }""")
     find("#opponent").select_option("human")
     click("example")
     click("continue-example")
     expect(square("d1")).to_have_attribute("data-piece", "wk")
     assert "?play=1.e1d1" in page.url
+    assert page.evaluate("window.extraViews") == 0
     expect(find("#status-text")).to_have_text("Black to move")
     visit("")
     click("wrapAround")
