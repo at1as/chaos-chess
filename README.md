@@ -81,6 +81,8 @@ There’s a [mate in one](https://www.jasonwillems.com/chaos-chess/?puzzle=today
 
 [The finer points of the rules](docs/rules.md) include what happens to en passant when a pawn can move two squares backwards.
 
+The game on jasonwillems.com uses Google Analytics for visit counts. Local copies skip analytics, and you can play with the Google tag blocked.
+
 ## Running locally
 
 With Python 3 installed, run `make serve` and open [localhost:8000](http://localhost:8000/). The game, puzzles and trained model are included in the checkout.
