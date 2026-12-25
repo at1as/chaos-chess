@@ -52,6 +52,37 @@ I got two different answers to the question of whether it helps to tell the netw
 
 [The results and an opening where White takes its own pawn with the queen](docs/variant-results.md) · [Repeat the experiment](docs/variant-results.md#repeat-the-experiment)
 
+## What’s new: Fast engine, rule-contrastive FiLM, AI Mind & Daily Chaos Ladder
+
+After the initial depth-2/3 benchmarks, I rewrote the hot search core and trained a rule-conditioned **FiLM** (Feature-wise Linear Modulation) residual network on rule-contrastive depth-4+quiescence positions.
+
+### 1. Fast typed-array engine core ([src/fast-engine.js](src/fast-engine.js), [src/fast-search.js](src/fast-search.js))
+
+- **Zero-allocation make/unmake** on an `Int8Array(64)` board, packed 32-bit moves, 64-bit Zobrist hashing, flat typed-array transposition table, PVS, quiescence search, killer/history heuristics, and live threefold-repetition and bare-kings draw adjudication.
+- **1.3M–3.6M nodes/sec** in pure JavaScript (**976×–18,113×** faster than the legacy search at depth 3), reaching **depth 6–8 in 600 ms** across all 31 variants (up from depth 1–2).
+- Solves **128/128** of the [Friendly fire + Kamikaze tactical pairs](experiments/friendly-fire-tactics.json) in **0.23 seconds total** (up from 1/128 at depth 2) and wins **12–0** against the legacy Variant Search at equal clock (`node scripts/benchmark-fast-engine.js`).
+
+### 2. Rule-contrastive FiLM network ([scripts/train_contrastive_film.py](scripts/train_contrastive_film.py))
+
+When you score a single board under a single rule set, material balance dominates ~95% of MSE loss—so networks trained with or without rule flags look almost identical on overall RMSE.
+
+Instead, I sampled **3,200 unique middlegame boards** and scored each board under **four contrasting rule masks** at depth 4+Q (holding out all eight Friendly fire + Kamikaze combinations), then trained with a combined value + **pairwise rule-delta loss**:
+
+| Model (3-seed mean) | Familiar RMSE | Familiar ΔAcc | Unseen (FF+K) RMSE | Unseen ΔAcc |
+| --- | ---: | ---: | ---: | ---: |
+| **FiLM + contrastive loss** | 0.3509 | **74.0%** | **0.3491** | 72.0% |
+| FiLM (MSE only) | 0.3526 | 70.7% | 0.3556 | 74.8% |
+| Concat + contrastive loss | **0.3503** | 71.3% | 0.3501 | **75.1%** |
+| Blind (no rule inputs) | 0.3508 | 0.0% | 0.3310 | 0.0% |
+
+*ΔAcc measures how often the network predicts the right direction of the evaluation swing when a rule is toggled on the exact same board (`|Δ| ≥ 0.08`).* Because the rules never change mid-search, the browser precomputes all 32 FiLM `(γ, β)` tables once at model load time in [src/fast-search.js](src/fast-search.js) for zero per-node rule-hypernetwork overhead.
+
+### 3. Interactive AI Mind & Daily Chaos Ladder
+
+- **AI Mind · Rule counterfactuals**: open the drawer during any game to see the live eval bar, depth/NPS/PV telemetry, and click any rule to run a live counterfactual search showing how the AI’s move and FiLM evaluation flip if that rule is toggled.
+- **Daily Chaos Ladder**: every day now has three tiers—**1 · Warmup** (1-rule mate in 1), **2 · Combo** (2-rule mate in 1), and **3 · Chaos M2** (multi-rule mate in 2 with automatic opponent replies)—plus a Wordle-style ladder share card.
+- **Gameplay polish**: Web Audio sound effects (with mute toggle), cylindrical wrap-around edge-portal animations, amber friendly-fire capture rings, kamikaze burst animations, captured-pieces material tray, and named presets (*Scorched earth*, *Cylinder blitz*).
+
 ## What’s in the engine?
 
 - **[Search](src/computer-engines.js)** uses iterative deepening, alpha-beta pruning and a transposition table. I use the same engine to [generate games](scripts/selfplay.js) and, with a separate search budget, to score the positions for training.
@@ -91,7 +122,8 @@ The game on jasonwillems.com uses Google Analytics for visit counts. Local copie
 
 With Python 3 installed, run `make serve` and open [localhost:8000](http://localhost:8000/). The game, puzzles and trained model are included in the checkout.
 
-- `make test` runs the Node.js tests, including a check that each of the 365 puzzles has exactly one solution.
+- `npm run test:fast` runs the core engine, search, puzzle, and UI tests in ~1.5 seconds.
+- `make test` runs the full Node.js test suite (140+ tests, including all 365 daily puzzles, 60 combo/M2 puzzles, and archived experiment replays).
 - `make check` checks the JavaScript and Python files.
 - `make dataset-smoke` plays 154 short games and checks for [overlap between training and test positions](docs/variant-dataset.md#can-the-same-position-turn-up-twice).
 - `make benchmark-sweep` plays two short games with the engines switching sides. It takes a few seconds.
