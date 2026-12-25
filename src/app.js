@@ -578,8 +578,15 @@
       btn.type = "button";
       btn.textContent = (active ? "Without " : "With ") + names[key][0];
       btn.onclick = async () => {
+        if (btn.getAttribute("aria-pressed") === "true") {
+          btn.setAttribute("aria-pressed", "false");
+          $("cf-result").textContent = "";
+          ChessBoard.setArrows([]);
+          return;
+        }
         for (const other of cfButtons.children) other.setAttribute("aria-pressed", other === btn);
         $("cf-result").textContent = "Running counterfactual search…";
+        ChessBoard.setArrows([]);
         try {
           const altRules = {...game.state.rules, [key]: !active};
           const res = await Opponent.counterfactual(game.state, altRules, match.backend, 220);
@@ -587,10 +594,18 @@
             $("cf-result").textContent = "No legal moves to compare.";
             return;
           }
+          const arrows = [{from: res.current.uci.slice(0, 2), to: res.current.uci.slice(2, 4), kind: "current"}];
+          if (res.alt.uci !== res.current.uci) {
+            arrows.push({from: res.alt.uci.slice(0, 2), to: res.alt.uci.slice(2, 4), kind: "alt"});
+          }
+          ChessBoard.setArrows(arrows);
+
           const turn = game.state.turn;
           const curStr = res.current.uci + " (" + formatEval(res.current.score, turn) + ", d" + res.current.depth + ")";
           const altStr = res.alt.uci + " (" + formatEval(res.alt.score, turn) + ", d" + res.alt.depth + ")";
-          const changed = res.current.uci !== res.alt.uci ? "Move changes! " : "Same top move. ";
+          const changed = res.current.uci !== res.alt.uci
+            ? "Move changes! Green = now, blue dashed = " + btn.textContent.toLowerCase() + ". "
+            : "Same top move (green arrow). ";
           let nnNote = "";
           if (res.nnCurrent !== null && res.nnAlt !== null) {
             const delta = ((turn === "w" ? 1 : -1) * (res.nnAlt - res.nnCurrent)) / 100;
