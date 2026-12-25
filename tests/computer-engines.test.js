@@ -81,6 +81,39 @@ test("search engine finds a mate in one when it exists", () => {
   });
 });
 
+test("plain and hybrid searches delay forced mate when every reply loses", () => {
+  const state = makeState([
+    {color: "b", type: "k", square: "b8"},
+    {color: "w", type: "k", square: "c6"},
+    {color: "w", type: "q", square: "b5"}
+  ], {turn: "b"});
+  for (const options of [{}, {positionCounts: new Map(), bareKingsDraw: true, leafEvaluator: () => -200}]) {
+    const result = computer.searchPosition(state, {...options, maxDepth: 4, includeRootScores: true});
+    assert.deepEqual(result.move.to, chess.algebraicToCoord("c8"));
+    assert.deepEqual(Object.fromEntries(result.rootCandidates.map(m => [m.uci, m.score])),
+      {b8c8: -999996, b8a7: -999998, b8a8: -999998});
+  }
+});
+
+test("terminal scores ignore check, capture and even an extreme model prediction", () => {
+  const pieces = [
+    {color: "b", type: "k", square: "a8"},
+    {color: "w", type: "k", square: "c6"},
+    {color: "w", type: "q", square: "b5"}
+  ];
+  const mate = makeState(pieces);
+  const draw = makeState([...pieces, {color: "b", type: "r", square: "b6"}]);
+  for (const positionCounts of [undefined, new Map()]) {
+    const options = {maxDepth: 1, includeRootScores: true, positionCounts,
+      leafEvaluator: () => 1e9, modelBlendWeight: 1};
+    const win = computer.searchPosition(mate, options);
+    assert.equal(win.score, 999999);
+    assert.deepEqual(win.move.to, chess.algebraicToCoord("b7"));
+    const result = computer.searchPosition(draw, options);
+    assert.equal(result.rootCandidates.find(m => m.uci === "b5b6").score, 0);
+  }
+});
+
 test("searchPosition returns move metadata for pipeline use", () => {
   const state = makeState([
     { color: "w", type: "k", square: "e1" },

@@ -191,7 +191,7 @@ def check(page, base):
     visit("?play=5.b1a3.g8f6.a3h5")
     expect(find("#match")).to_have_text("ML Hybrid · You play Black")
     expect(square("h5")).to_have_attribute("data-piece", "wn")
-    weights = "**/assets/models/variant-ml-hybrid-v1.json"
+    weights = "**/assets/models/*.json"
     page.context.route(weights, lambda route: route.abort())
     try:
         move("f6h5")

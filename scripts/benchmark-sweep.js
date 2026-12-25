@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { parseArgs, ensureParentDir } = require("./ai-common.js");
 const { buildSideOptions, runBenchmarkSuite } = require("./benchmark.js");
+const {completedScore} = require("./match-play.js");
 
 function parseSeedList(rawSeeds) {
   if (!rawSeeds) {
@@ -46,16 +47,19 @@ function aggregateColorBalancedPair(candidateAsWhite, candidateAsBlack) {
     wins,
     losses,
     draws,
+    bareKings: (candidateAsWhite.bareKings || 0) + (candidateAsBlack.bareKings || 0),
     unfinished,
-    score: (wins + ((draws + unfinished) * 0.5)) / totalGames,
+    repetitions: (candidateAsWhite.repetitions || 0) + (candidateAsBlack.repetitions || 0),
+    moveLimits: (candidateAsWhite.moveLimits || 0) + (candidateAsBlack.moveLimits || 0),
+    score: completedScore(wins, losses, draws),
     averagePlies,
     candidateWhite: {
       ...candidateWhite,
-      score: (candidateWhite.wins + (candidateWhite.draws + candidateWhite.unfinished) * 0.5) / candidateWhite.games
+      score: completedScore(candidateWhite.wins, candidateWhite.losses, candidateWhite.draws)
     },
     candidateBlack: {
       ...candidateBlack,
-      score: (candidateBlack.wins + (candidateBlack.draws + candidateBlack.unfinished) * 0.5) / candidateBlack.games
+      score: completedScore(candidateBlack.wins, candidateBlack.losses, candidateBlack.draws)
     }
   };
 }
@@ -107,7 +111,10 @@ function runColorBalancedSweep(config) {
       wins: 0,
       losses: 0,
       draws: 0,
+      bareKings: 0,
       unfinished: 0,
+      repetitions: 0,
+      moveLimits: 0,
       totalPlies: 0,
       candidateWhiteGames: 0,
       candidateWhiteWins: 0,
@@ -186,7 +193,10 @@ function runColorBalancedSweep(config) {
     summary.totals.wins += aggregate.wins;
     summary.totals.losses += aggregate.losses;
     summary.totals.draws += aggregate.draws;
+    summary.totals.bareKings += aggregate.bareKings;
     summary.totals.unfinished += aggregate.unfinished;
+    summary.totals.repetitions += aggregate.repetitions;
+    summary.totals.moveLimits += aggregate.moveLimits;
     summary.totals.totalPlies += candidateAsWhite.totalPlies + candidateAsBlack.totalPlies;
     summary.totals.candidateWhiteGames += aggregate.candidateWhite.games;
     summary.totals.candidateWhiteWins += aggregate.candidateWhite.wins;
@@ -200,24 +210,17 @@ function runColorBalancedSweep(config) {
     summary.totals.candidateBlackDraws += aggregate.candidateBlack.draws;
   }
 
-  summary.totals.score = (
-    summary.totals.wins +
-    ((summary.totals.draws + summary.totals.unfinished) * 0.5)
-  ) / summary.totals.totalGames;
-  summary.totals.averagePlies = summary.totals.totalPlies / summary.totals.totalGames;
-  summary.totals.candidateWhiteScore = (
-    summary.totals.candidateWhiteWins +
-    ((summary.totals.candidateWhiteDraws + summary.totals.candidateWhiteUnfinished) * 0.5)
-  ) / summary.totals.candidateWhiteGames;
-  summary.totals.candidateBlackScore = (
-    summary.totals.candidateBlackWins +
-    ((summary.totals.candidateBlackDraws + summary.totals.candidateBlackUnfinished) * 0.5)
-  ) / summary.totals.candidateBlackGames;
+  const totals = summary.totals;
+  totals.score = completedScore(totals.wins, totals.losses, totals.draws);
+  totals.averagePlies = totals.totalPlies / totals.totalGames;
+  totals.candidateWhiteScore = completedScore(totals.candidateWhiteWins, totals.candidateWhiteLosses, totals.candidateWhiteDraws);
+  totals.candidateBlackScore = completedScore(totals.candidateBlackWins, totals.candidateBlackLosses, totals.candidateBlackDraws);
 
   return summary;
 }
 
 function formatSweepSummary(summary) {
+  const display = score => score === null ? "n/a" : score.toFixed(3);
   return [
     `Color-balanced sweep: ${summary.candidateBot} vs ${summary.referenceBot}`,
     `Seeds: ${summary.seeds.join(", ")}`,
@@ -226,11 +229,11 @@ function formatSweepSummary(summary) {
     `Move time: ${summary.moveTime} ms`,
     `Candidate wins: ${summary.totals.wins}`,
     `Reference wins: ${summary.totals.losses}`,
-    `Draws: ${summary.totals.draws}`,
-    `Unfinished (scored as half a point): ${summary.totals.unfinished}`,
-    `Candidate score: ${summary.totals.score.toFixed(3)}`,
-    `Candidate as White score: ${summary.totals.candidateWhiteScore.toFixed(3)}`,
-    `Candidate as Black score: ${summary.totals.candidateBlackScore.toFixed(3)}`,
+    `Draws: ${summary.totals.draws} (${summary.totals.draws - summary.totals.bareKings} stalemates, ${summary.totals.bareKings} bare kings)`,
+    `Unfinished: ${summary.totals.unfinished} (${summary.totals.repetitions} repetitions, ${summary.totals.moveLimits} move limits)`,
+    `Candidate score (finished games only): ${display(summary.totals.score)}`,
+    `Candidate as White score: ${display(summary.totals.candidateWhiteScore)}`,
+    `Candidate as Black score: ${display(summary.totals.candidateBlackScore)}`,
     `Average plies: ${summary.totals.averagePlies.toFixed(1)}`
   ].join("\n");
 }

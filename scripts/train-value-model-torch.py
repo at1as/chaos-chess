@@ -13,6 +13,7 @@ from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
 from value_model import load_value_dataset, parse_cli_args
+from value_mlp import MlpValueNet
 
 
 class LinearValueNet(nn.Module):
@@ -22,17 +23,6 @@ class LinearValueNet(nn.Module):
 
     def forward(self, inputs):
         return self.layer(inputs).squeeze(-1)
-
-
-class MlpValueNet(nn.Module):
-    def __init__(self, input_size: int, hidden_size: int):
-        super().__init__()
-        self.hidden = nn.Linear(input_size, hidden_size)
-        self.output = nn.Linear(hidden_size, 1)
-
-    def forward(self, inputs):
-        hidden = torch.tanh(self.hidden(inputs))
-        return self.output(hidden).squeeze(-1)
 
 
 class DenseValueNet(nn.Module):
@@ -245,19 +235,7 @@ def export_model_payload(model, model_type, input_size, hidden_size, hidden_size
         }
 
     if model_type == "mlp":
-        hidden_weights = model.hidden.weight.detach().cpu().tolist()
-        hidden_biases = model.hidden.bias.detach().cpu().tolist()
-        output_weights = model.output.weight.detach().cpu().squeeze(0).tolist()
-        output_bias = float(model.output.bias.detach().cpu().item())
-        return {
-            "modelType": "mlp",
-            "inputSize": input_size,
-            "hiddenSize": hidden_size,
-            "hiddenWeights": hidden_weights,
-            "hiddenBiases": hidden_biases,
-            "outputWeights": output_weights,
-            "outputBias": output_bias
-        }
+        return model.export()
 
     if model_type == "dense":
         return {

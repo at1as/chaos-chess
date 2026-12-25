@@ -47,7 +47,9 @@ flowchart TD
     Mix --> Score
 ```
 
-[The rules engine](../src/engine.js) generates legal moves. The [search](../src/computer-engines.js) considers each promotion separately, searches one half-move deep, then two, and so on. It caches scores in a transposition table. At the root it also applies small bonuses for moves such as castling and giving check.
+[The rules engine](../src/engine.js) generates legal moves. The [search](../src/computer-engines.js) considers each promotion separately, searches one half-move deep, then two, and so on. It caches scores in a transposition table. If the game is still going at the end of a line, the first move gets small bonuses for things like castling and giving check.
+
+I used to give the engine a million points for checkmate. It was quite happy to collect them eight moves later. Now I deduct one point per half-move to mate. If it’s going to lose, it gets the same incentive to put it off. Neither the network nor the move bonuses get a say once the game is over.
 
 If time runs out partway through a depth, the engine uses the last depth it finished. If it couldn’t finish even one, it has already picked a move using the one-ply heuristic. You can play that heuristic on its own by selecting **Heuristic**.
 
@@ -65,6 +67,8 @@ The [position encoder](../src/position-encoder.js) rotates the board 180° when 
 | En passant target square | 64 |
 | Five rule switches | 5 |
 | **Total** | **842** |
+
+All 842 inputs are either zero or one. In the starting position with Friendly fire on, only 38 are ones. I can get the same result by adding up the weights for the 32 pieces, four castling rights, the perspective flag and Friendly fire. I add them in their original order so I get the same floating-point result. The trainer still gets the full vector.
 
 The model predicts a value for the player to move. The engine clips it to ±0.995, applies `600 × atanh(value)` to put it back on the search scale, and flips the sign if the player who started the search is on the other side. That last step matters in the example above. It’s Black’s turn, but I asked for White’s score.
 

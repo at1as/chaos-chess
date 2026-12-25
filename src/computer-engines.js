@@ -233,11 +233,14 @@
     );
   }
 
-  function evaluateTerminalState(state, perspectiveColor, analysis) {
+  function evaluateTerminalState(state, perspectiveColor, analysis, ply) {
     var nextAnalysis = analysis || engine.analyzeState(state);
+    var mateScore;
 
     if (nextAnalysis.status === "checkmate") {
-      return nextAnalysis.winner === perspectiveColor ? WIN_SCORE : -WIN_SCORE;
+      // Prefer the earliest forced win and the longest defence against mate.
+      mateScore = WIN_SCORE - (ply || 0);
+      return nextAnalysis.winner === perspectiveColor ? mateScore : -mateScore;
     }
 
     if (nextAnalysis.status === "stalemate") {
@@ -324,7 +327,7 @@
     return total;
   }
 
-  function evaluateMlpModel(modelSpec, vector) {
+  function evaluateMlpModel(modelSpec, inputs, sparse) {
     var hiddenWeights = modelSpec.hiddenWeights || [];
     var hiddenBiases = modelSpec.hiddenBiases || [];
     var outputWeights = modelSpec.outputWeights || [];
@@ -332,13 +335,23 @@
     var hiddenValues = [];
     var hiddenIndex;
     var inputIndex;
+    var weights;
     var total;
 
     for (hiddenIndex = 0; hiddenIndex < hiddenWeights.length; hiddenIndex += 1) {
       total = Number(hiddenBiases[hiddenIndex]) || 0;
+      weights = hiddenWeights[hiddenIndex];
 
-      for (inputIndex = 0; inputIndex < vector.length && inputIndex < hiddenWeights[hiddenIndex].length; inputIndex += 1) {
-        total += Number(hiddenWeights[hiddenIndex][inputIndex]) * vector[inputIndex];
+      if (sparse) {
+        // Each active input is one. Keep the dense path for policy vectors,
+        // whose move features can take values other than zero and one.
+        for (inputIndex = 0; inputIndex < inputs.length; inputIndex += 1) {
+          total += weights[inputs[inputIndex]];
+        }
+      } else {
+        for (inputIndex = 0; inputIndex < inputs.length && inputIndex < weights.length; inputIndex += 1) {
+          total += Number(weights[inputIndex]) * inputs[inputIndex];
+        }
       }
 
       hiddenValues.push(Math.tanh(total));
@@ -416,6 +429,9 @@
     var scoreScale = Number(config.scoreScale) || DEFAULT_MODEL_SEARCH_SCALE;
     var featureEncoding = resolveModelFeatureEncoding(modelSpec, config.featureEncoding);
     var encoder = null;
+    var encoding = {encoding: featureEncoding};
+    var sparse = false;
+    var width;
 
     if (!normalizedModel) {
       return null;
@@ -434,12 +450,20 @@
       throw new Error("Position encoder is unavailable for value-model evaluation.");
     }
 
+    if (normalizedModel.modelType === "mlp" && features.encodeActiveStateIndices && normalizedModel.hiddenWeights) {
+      width = features.featureSchema(encoding).vectorLength;
+      sparse = normalizedModel.hiddenWeights.every(function validRow(row) {
+        return row.length === width && row.every(Number.isFinite);
+      });
+    }
+
     return function evaluateValueModel(state, perspectiveColor) {
-      var vector = encoder(state);
       var prediction;
       var engineScore;
 
-      prediction = evaluateModelVector(normalizedModel, vector);
+      prediction = sparse
+        ? evaluateMlpModel(normalizedModel, features.encodeActiveStateIndices(state, encoding), true)
+        : evaluateModelVector(normalizedModel, encoder(state));
 
       engineScore = atanh(clampPrediction(prediction)) * scoreScale;
 
@@ -536,6 +560,8 @@
     var bonus = 0;
     var moverValue = getPieceValue(move.piece.type, rules);
 
+    if (nextAnalysis.status !== "active") return 0;
+
     if (move.capture) {
       bonus += Math.round(getPieceValue(move.capture.piece.type, rules) * 0.18);
 
@@ -595,6 +621,20 @@
     };
   }
 
+  // Other material draws in ordinary chess need not hold under these rules.
+  function bareKings(state) {
+    var white = 0;
+    var black = 0;
+    for (var i = 0; i < state.board.length; i++) {
+      var piece = state.board[i];
+      if (!piece) continue;
+      if (piece.type !== "k") return false;
+      if (piece.color === "w") white++;
+      else if (piece.color === "b") black++;
+    }
+    return white === 1 && black === 1;
+  }
+
   function chooseHeuristicMove(state, options) {
     var candidates = expandMoveCandidates(state);
     var perspectiveColor = state.turn;
@@ -605,15 +645,21 @@
     var nextAnalysis;
     var score;
 
-    if (candidates.length === 0) {
+    if (candidates.length === 0 || (options && options.bareKingsDraw && bareKings(state))) {
       return null;
     }
 
     for (index = 0; index < candidates.length; index += 1) {
       nextState = engine.applyMove(state, candidates[index].move, candidates[index].promotion);
       nextAnalysis = engine.analyzeState(nextState);
-      score = evaluateState(nextState, perspectiveColor, nextAnalysis, 1);
-      score += moveBonus(candidates[index].move, candidates[index].promotion, nextAnalysis, state.rules);
+      if (options && nextAnalysis.status === "active" &&
+          ((options.bareKingsDraw && bareKings(nextState)) ||
+           (options.positionCounts && options.positionCounts.get(repetitionKey(nextState, nextAnalysis)) >= 2))) {
+        score = 0;
+      } else {
+        score = evaluateState(nextState, perspectiveColor, nextAnalysis, 1);
+        score += moveBonus(candidates[index].move, candidates[index].promotion, nextAnalysis, state.rules);
+      }
 
       if (!bestCandidate || score > bestScore) {
         bestCandidate = candidates[index];
@@ -657,7 +703,7 @@
     return piece.color === "w" ? piece.type.toUpperCase() : piece.type;
   }
 
-  function stateKey(state) {
+  function stateKey(state, epKey) {
     var boardKey = "";
     var index;
     var rules = state.rules;
@@ -672,7 +718,7 @@
       state.castlingRights.w.q ? "1" : "0",
       state.castlingRights.b.k ? "1" : "0",
       state.castlingRights.b.q ? "1" : "0",
-      state.enPassant ? engine.coordToAlgebraic(state.enPassant.x, state.enPassant.y) : "-",
+      epKey,
       rules.friendlyFire ? "1" : "0",
       rules.kamikaze ? "1" : "0",
       rules.wrapAround ? "1" : "0",
@@ -680,6 +726,17 @@
       rules.jumpPawns ? "1" : "0",
       boardKey
     ].join("|");
+  }
+
+  // Only an en passant capture that can legally be played distinguishes positions.
+  function repetitionKey(state, analysis) {
+    var ep = state.enPassant;
+    if (ep && !(analysis || engine.analyzeState(state)).legalMoves.some(function (move) {
+      return move.isEnPassant;
+    })) {
+      ep = null;
+    }
+    return stateKey(state, ep ? [ep.x, ep.y, ep.pawnX, ep.pawnY, ep.color].join(",") : "-");
   }
 
   function createSearchTimeoutError() {
@@ -983,6 +1040,10 @@
       maxDepth: resolveMaxDepth(candidateCount, options),
       nodes: 0,
       transposition: new Map(),
+      // The caller has counted the current position. Never mutate the game log.
+      positionCounts: options && options.positionCounts ? new Map(options.positionCounts) : null,
+      bareKingsDraw: Boolean(options && options.bareKingsDraw),
+      rootBonus: 0,
       leafEvaluator: leafEvaluator,
       modelBlendWeight: Math.max(0, Math.min(1, blendWeight)),
       orderingEvaluator: orderingEvaluator,
@@ -998,13 +1059,8 @@
   }
 
   function evaluateLeafState(state, context, analysis) {
-    var terminalScore = evaluateTerminalState(state, context.rootColor, analysis);
     var modelScore;
     var heuristicScore;
-
-    if (terminalScore !== null) {
-      return terminalScore;
-    }
 
     heuristicScore = scoreHeuristicState(state, context.rootColor, analysis);
 
@@ -1018,6 +1074,8 @@
       return heuristicScore;
     }
 
+    // A model estimate must never outrank a proven mate.
+    modelScore = Math.max(-WIN_SCORE / 2, Math.min(WIN_SCORE / 2, modelScore));
     if (context.modelBlendWeight >= 1) {
       return modelScore;
     }
@@ -1030,44 +1088,76 @@
   }
 
   function alphaBeta(state, depth, alpha, beta, context, ply) {
+    var counts = context.positionCounts;
+    var ep = state.enPassant;
     var key;
-    var cached;
+    var visitKey;
+    var seen;
     var analysis;
+
+    checkSearchBudget(context);
+    if (context.bareKingsDraw && bareKings(state)) return 0;
+    if (!counts) {
+      if (context.bareKingsDraw && depth > 0) return searchNode(state, depth, alpha, beta, context, ply, null);
+      key = stateKey(state, ep ? engine.coordToAlgebraic(ep.x, ep.y) : "-");
+      return searchNode(state, depth, alpha, beta, context, ply, key);
+    }
+
+    if (ep) analysis = engine.analyzeState(state);
+    visitKey = repetitionKey(state, analysis);
+    seen = counts.get(visitKey) || 0;
+    if (seen >= 2 && (analysis || engine.analyzeState(state)).status === "active") {
+      return 0;
+    }
+
+    // An internal score depends on the whole path. Only static evaluations can
+    // be shared across lines, after checking for repetition on this path.
+    if (depth <= 0) {
+      // The network sees the raw en passant square even if no capture is legal.
+      key = ep ? visitKey + "|" + ep.x + ep.y : visitKey;
+      return searchNode(state, depth, alpha, beta, context, ply, key, analysis);
+    }
+    counts.set(visitKey, seen + 1);
+    try {
+      return searchNode(state, depth, alpha, beta, context, ply, null, analysis);
+    } finally {
+      if (seen) counts.set(visitKey, seen);
+      else counts.delete(visitKey);
+    }
+  }
+
+  function searchNode(state, depth, alpha, beta, context, ply, key, analysis) {
+    var cached;
     var candidates;
     var index;
     var nextState;
     var bestScore;
     var childScore;
     var maximizing = state.turn === context.rootColor;
+    var initialAlpha = alpha;
+    var initialBeta = beta;
 
-    checkSearchBudget(context);
-    key = stateKey(state);
-    cached = context.transposition.get(key);
+    cached = key && context.transposition.get(key);
 
-    if (cached && cached.depth >= depth) {
+    // Static evaluations are shared. A backed-up score can include both a
+    // distance from the root and a bonus for that particular first move.
+    if (cached && cached.depth === 0 && depth === 0) return cached.score + context.rootBonus;
+    if (cached && cached.depth >= depth && cached.ply === ply && cached.bonus === context.rootBonus) {
       return cached.score;
     }
 
-    analysis = engine.analyzeState(state);
+    analysis = analysis || engine.analyzeState(state);
 
-    if (depth <= 0 || analysis.status !== "active") {
-      bestScore = evaluateLeafState(state, context, analysis);
-      context.transposition.set(key, {
-        depth: depth,
-        score: bestScore
-      });
-      return bestScore;
+    if (analysis.status !== "active") {
+      return evaluateTerminalState(state, context.rootColor, analysis, ply);
     }
-
-    candidates = orderCandidates(state, expandMoveCandidates(state), null, context, ply);
-
-    if (candidates.length === 0) {
+    if (depth > 0) {
+      candidates = orderCandidates(state, expandMoveCandidates(state), null, context, ply);
+    }
+    if (!candidates || candidates.length === 0) {
       bestScore = evaluateLeafState(state, context, analysis);
-      context.transposition.set(key, {
-        depth: depth,
-        score: bestScore
-      });
-      return bestScore;
+      if (key) context.transposition.set(key, {depth: depth, score: bestScore});
+      return bestScore + context.rootBonus;
     }
 
     bestScore = maximizing ? -Infinity : Infinity;
@@ -1099,10 +1189,10 @@
       }
     }
 
-    context.transposition.set(key, {
-      depth: depth,
-      score: bestScore
-    });
+    // A cutoff only gives a bound, which could hide a shorter mate.
+    if (key && bestScore > initialAlpha && bestScore < initialBeta) {
+      context.transposition.set(key, {depth: depth, score: bestScore, ply: ply, bonus: context.rootBonus});
+    }
     return bestScore;
   }
 
@@ -1157,7 +1247,7 @@
     var policyEvaluator;
     var completedRootScores = null;
 
-    if (candidates.length === 0) {
+    if (candidates.length === 0 || (options && options.bareKingsDraw && bareKings(state))) {
       return null;
     }
 
@@ -1190,13 +1280,15 @@
           checkSearchBudget(context);
           nextState = engine.applyMove(state, orderedCandidates[candidateIndex].move, orderedCandidates[candidateIndex].promotion);
           nextAnalysis = engine.analyzeState(nextState);
-          score = alphaBeta(nextState, depth - 1, -Infinity, Infinity, context, 1);
-          score += moveBonus(
+          // Only active leaves get a move bonus. Checks and captures cannot
+          // break ties between mates or change the value of a draw.
+          context.rootBonus = moveBonus(
             orderedCandidates[candidateIndex].move,
             orderedCandidates[candidateIndex].promotion,
             nextAnalysis,
             state.rules
           );
+          score = alphaBeta(nextState, depth - 1, -Infinity, Infinity, context, 1);
           scoredCandidates.push({
             candidate: orderedCandidates[candidateIndex],
             score: score
@@ -1471,6 +1563,8 @@
     SearchVariantEngine: SearchVariantEngine,
     ModelVariantEngine: ModelVariantEngine,
     parseUciMove: parseUciMove,
+    repetitionKey: repetitionKey,
+    bareKings: bareKings,
     expandMoveCandidates: expandMoveCandidates,
     evaluateState: evaluateState,
     createPolicyModelEvaluator: createPolicyModelEvaluator,

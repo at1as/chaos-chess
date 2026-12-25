@@ -13,6 +13,9 @@ help:
 		'  make check          Check JavaScript and Python syntax' \
 		'  make dataset-plan   Show the 2.0 holdout and game counts' \
 		'  make dataset-smoke  Build and verify a short run of all 31 variants' \
+		'  make train-variants Fit three pairs of networks on the bundled dataset' \
+		'  make eval-variants  Score the saved models on familiar and unseen rules' \
+		'  make test-training  Test the PyTorch training controls (.venv)' \
 		'  make selfplay       Generate a small self-play dataset' \
 		'  make export-dataset Build train/validation value datasets' \
 		'  make export-policy-dataset Build train/validation policy datasets' \
@@ -42,12 +45,21 @@ check:
 	@for file in src/*.js scripts/*.js tests/*.js; do node --check "$$file" || exit 1; done
 	PYTHONPYCACHEPREFIX="$${TMPDIR:-/tmp}/chaos-chess-pycache" python3 -m py_compile scripts/*.py
 
-.PHONY: dataset-plan dataset-smoke
+.PHONY: dataset-plan dataset-smoke train-variants eval-variants test-training
 dataset-plan:
 	@node scripts/variant-dataset.js plan --config "$(EXPERIMENT)"
 
 dataset-smoke:
 	node scripts/variant-dataset.js build --config "$(EXPERIMENT)" --smoke
+
+train-variants:
+	./.venv/bin/python scripts/train_variants.py
+
+eval-variants:
+	node scripts/evaluate-variants.js
+
+test-training:
+	PYTHONPATH=scripts ./.venv/bin/python -m unittest discover -s tests -p 'test_train_variants.py'
 
 selfplay:
 	node scripts/selfplay.js

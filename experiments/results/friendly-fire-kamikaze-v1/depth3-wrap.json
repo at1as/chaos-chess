@@ -1,0 +1,538 @@
+{
+  "settings": {
+    "moveTime": 0,
+    "maxPlies": 240,
+    "modelBlendWeight": 0.1,
+    "bareKingsDraw": true,
+    "comparison": "wrap",
+    "maxDepth": 3
+  },
+  "repetitionAware": true,
+  "node": "v20.19.0",
+  "source": "e7b14f4f7ac2d5f19acd030ee04fdce849617ba56cd4a8b5bc466210c3588db7",
+  "models": [
+    {
+      "file": "rules-53.json",
+      "sha256": "9c994bd4c1bcc6aab7968037fbcb2df818539888babf3cbc56ab90b7ecf617a9"
+    },
+    {
+      "file": "blind-53.json",
+      "sha256": "a717f9292231c357e993814d70e26195c9ffc6f6e23400ca8b3313011cc23a5b"
+    },
+    {
+      "file": "rules-54.json",
+      "sha256": "c90182c39eaf6dc04cd93f248c0322c42ef6bbc307176f8741e719ae93868182"
+    },
+    {
+      "file": "blind-54.json",
+      "sha256": "c2caa520839ae0635a32b0b1614d157fad5095cf065ea0fad513a85af8c30c1b"
+    },
+    {
+      "file": "rules-55.json",
+      "sha256": "8699dbf7ee1bec6d96a4315877bd95c2556d5f0ef7430f3b2beb0a3f76e7dbe1"
+    },
+    {
+      "file": "blind-55.json",
+      "sha256": "528441528ca68162b20be8c8117ec478dc6ea9a30383ef65b5240d3b3ad59b26"
+    }
+  ],
+  "totals": {
+    "games": 16,
+    "finished": 11,
+    "wins": 5,
+    "losses": 6,
+    "stalemates": 0,
+    "bareKings": 0,
+    "repetitions": 4,
+    "moveLimits": 1,
+    "score": 0.45454545454545453
+  },
+  "byMode": {
+    "rules": {
+      "games": 16,
+      "finished": 11,
+      "wins": 5,
+      "losses": 6,
+      "stalemates": 0,
+      "bareKings": 0,
+      "repetitions": 4,
+      "moveLimits": 1,
+      "score": 0.45454545454545453
+    }
+  },
+  "byMask": {
+    "18": {
+      "games": 8,
+      "finished": 4,
+      "wins": 2,
+      "losses": 2,
+      "stalemates": 0,
+      "bareKings": 0,
+      "repetitions": 3,
+      "moveLimits": 1,
+      "score": 0.5
+    },
+    "22": {
+      "games": 8,
+      "finished": 7,
+      "wins": 3,
+      "losses": 4,
+      "stalemates": 0,
+      "bareKings": 0,
+      "repetitions": 1,
+      "moveLimits": 0,
+      "score": 0.42857142857142855
+    }
+  },
+  "pairsFinished": {
+    "both": 4,
+    "one": 3,
+    "neither": 1
+  },
+  "distinctReplays": 16,
+  "depths": {
+    "hybrid": {
+      "3": 761
+    },
+    "search": {
+      "3": 760
+    }
+  },
+  "pairsByMask": {
+    "18": {
+      "both": 1,
+      "one": 2,
+      "neither": 1
+    },
+    "22": {
+      "both": 3,
+      "one": 1,
+      "neither": 0
+    }
+  },
+  "audit": [
+    {
+      "gameId": "c2c4-22-55-rules-w",
+      "wraps": 9,
+      "escapePlies": [],
+      "missedMates": []
+    },
+    {
+      "gameId": "c2c4-18-55-rules-w",
+      "wraps": 0,
+      "escapePlies": [],
+      "missedMates": []
+    },
+    {
+      "gameId": "c2c4-18-55-rules-b",
+      "wraps": 0,
+      "escapePlies": [],
+      "missedMates": []
+    },
+    {
+      "gameId": "c2c4-22-55-rules-b",
+      "wraps": 15,
+      "escapePlies": [],
+      "missedMates": []
+    },
+    {
+      "gameId": "g1f3-18-55-rules-w",
+      "wraps": 0,
+      "escapePlies": [],
+      "missedMates": []
+    },
+    {
+      "gameId": "g1f3-18-55-rules-b",
+      "wraps": 0,
+      "escapePlies": [],
+      "missedMates": []
+    },
+    {
+      "gameId": "g1f3-22-55-rules-b",
+      "wraps": 10,
+      "escapePlies": [],
+      "missedMates": []
+    },
+    {
+      "gameId": "g1f3-22-55-rules-w",
+      "wraps": 15,
+      "escapePlies": [],
+      "missedMates": []
+    },
+    {
+      "gameId": "d2d4-18-55-rules-b",
+      "wraps": 0,
+      "escapePlies": [],
+      "missedMates": []
+    },
+    {
+      "gameId": "d2d4-22-55-rules-b",
+      "wraps": 14,
+      "escapePlies": [],
+      "missedMates": []
+    },
+    {
+      "gameId": "d2d4-22-55-rules-w",
+      "wraps": 4,
+      "escapePlies": [],
+      "missedMates": []
+    },
+    {
+      "gameId": "d2d4-18-55-rules-w",
+      "wraps": 0,
+      "escapePlies": [],
+      "missedMates": []
+    },
+    {
+      "gameId": "e2e4-22-55-rules-b",
+      "wraps": 13,
+      "escapePlies": [],
+      "missedMates": []
+    },
+    {
+      "gameId": "e2e4-22-55-rules-w",
+      "wraps": 20,
+      "escapePlies": [
+        71,
+        73,
+        75,
+        77
+      ],
+      "missedMates": []
+    },
+    {
+      "gameId": "e2e4-18-55-rules-w",
+      "wraps": 0,
+      "escapePlies": [],
+      "missedMates": []
+    },
+    {
+      "gameId": "e2e4-18-55-rules-b",
+      "wraps": 0,
+      "escapePlies": [],
+      "missedMates": []
+    }
+  ],
+  "baselineSha256": "c16722a4044c838d4ed0a56395351fceb30260fc6a5b4f6d390d1368bf3a7727",
+  "vsNormal": {
+    "transitions": {
+      "loss": {
+        "win": 2,
+        "repetition": 3,
+        "loss": 3
+      },
+      "moveLimit": {
+        "repetition": 1,
+        "loss": 1,
+        "win": 1
+      },
+      "win": {
+        "moveLimit": 1,
+        "loss": 1,
+        "win": 1
+      },
+      "repetition": {
+        "win": 1,
+        "loss": 1
+      }
+    },
+    "scoredInBoth": {
+      "normal": {
+        "games": 7,
+        "finished": 7,
+        "wins": 2,
+        "losses": 5,
+        "stalemates": 0,
+        "bareKings": 0,
+        "repetitions": 0,
+        "moveLimits": 0,
+        "score": 0.2857142857142857
+      },
+      "fixed": {
+        "games": 7,
+        "finished": 7,
+        "wins": 3,
+        "losses": 4,
+        "stalemates": 0,
+        "bareKings": 0,
+        "repetitions": 0,
+        "moveLimits": 0,
+        "score": 0.42857142857142855
+      }
+    }
+  },
+  "games": [
+    {
+      "gameId": "c2c4-22-55-rules-w",
+      "mask": 22,
+      "seed": 55,
+      "opening": [
+        "c2c4",
+        "e7e5",
+        "b1c3",
+        "g8f6"
+      ],
+      "mode": "rules",
+      "side": "w",
+      "status": "checkmate",
+      "winner": "w",
+      "plies": 65,
+      "replay": "22.c2c4.e7e5.b1c3.g8f6.c3e4.f6e4.b2b4.g7g5.g2g4.b7b5.c4b5.d7d5.f1c6.b8c6.b4b6.a7b6.e2e4.d8d7.a2a4.f7f5.e4f5.h7h5.d1f3.h5a4.f3f7.d7f7.a1a8.d5d3.h2h4.f8g1.e1g1.e8g8.h4h6.g8h7.f2f4.e5e3.f1e1.c7c5.f4g5.f8f1.g1h2.f1f2.h2g1.f2g2.g1h1.g2h2.h1a1.h2a2.a1h2.e3d2.c1d2.h7h8.g4g6.c8a6.g6g7.h8a7.g7g8q.a6g8.h6h8q.c5c3.h8a8.a7h7.a8b7.h7g6.b7f7"
+    },
+    {
+      "gameId": "c2c4-18-55-rules-w",
+      "mask": 18,
+      "seed": 55,
+      "opening": [
+        "c2c4",
+        "e7e5",
+        "b1c3",
+        "g8f6"
+      ],
+      "mode": "rules",
+      "side": "w",
+      "status": "repetition",
+      "winner": null,
+      "plies": 135,
+      "replay": "18.c2c4.e7e5.b1c3.g8f6.b2b4.d7d5.d1a4.b7b5.c4b5.b8c6.b4b5.c8d7.d2d4.c6b4.b5b7.b4c2.e1d1.d7a4.b7b8q.a8b8.e2e4.c2a1.f1b5.c7c6.b5d3.c6c4.d4c5.d5e4.c3b5.a7a5.b5c7.e8e7.c7d5.f6d5.c1d2.e5e4.d2g5.f7f6.g5f4.e4d3.f4d6.e7e8.g1f3.f8d6.f3d4.d8e7.h1e1.a5a3.e1e7.f6f4.g2g4.g7g5.d4f5.h7h5.g4h5.f4f3.h2h4.g5h4.f5d6.e8d7.d1c2.h8h1.d6c4.h1c1.c2d2.c1c2.d2d3.c2c3.d3e4.c3d3.c4e5.d7d6.e5d3.d6c6.e4e5.c6c5.e5e6.c5c6.e6e5.c6c5.e5e6.c5d4.e6f5.d4d5.f5g5.d5e5.g5g6.e5e6.g6g5.e6e5.g5g6.e5d5.g6f5.d5d4.f5e6.d4e4.e6f7.e4f5.f7g7.f5g5.g7f7.g5f5.f7g7.f5e4.g7f7.e4d5.f7g6.d5d6.g6f7.d6d7.f7g6.d7d6.g6f7.d6d7.f7g6.d7e6.g6g5.e6d5.g5f5.d5d4.f5e6.d4c5.e6e5.c5c4.e5e6.c4c5.e6e5.c5c4.e5e6.c4d4.e6f5.d4d5.f5f6.d5c4.f6e6"
+    },
+    {
+      "gameId": "c2c4-18-55-rules-b",
+      "mask": 18,
+      "seed": 55,
+      "opening": [
+        "c2c4",
+        "e7e5",
+        "b1c3",
+        "g8f6"
+      ],
+      "mode": "rules",
+      "side": "b",
+      "status": "moveLimit",
+      "winner": null,
+      "plies": 240,
+      "replay": "18.c2c4.e7e5.b1c3.g8f6.d2d4.d7d5.d1a4.b7b5.c4b5.c8d7.a4a5.f8b4.d4e5.b4a5.c3b5.d7b5.b2b4.d5d3.c1d2.g7g5.e2d3.d8e7.g1e2.e7e4.f2f3.e4c4.e2d4.c4d5.e1c1.a7a5.d1e1.e8f8.f1c4.d5d6.a2a4.a5b4.d4b5.d6c5.d2b4.c7c6.b4c5.c6b5.c4d5.f6d5.e1e8.f8g7.f3f5.h8e8.h1d1.f7f6.h2h4.g5h4.d1e1.a8a7.e1e7.a7e7.a4a6.b8a6.g2g4.h7h5.g4h5.g7f7.c1b1.f7f8.b1a1.f8f7.a1a2.f7f8.a2a1.f8f7.a1a2.f7f8.a2a3.f8f7.a3a4.f7f8.a4a3.f8f7.a3a4.f7f8.a4a5.f8e7.a5a6.e7d6.a6b6.d6e7.b6c6.e7d8.c6d6.d8c8.d6c6.c8b8.c6b6.b8c8.b6c6.c8b8.c6b6.b8c8.b6a6.c8b8.a6a5.b8a7.a5a4.a7a6.a4b4.a6b6.b4a4.b6c5.a4a5.c5c4.a5a4.c4c3.a4a3.c3c4.a3a4.c4c3.a4a3.c3c4.a3a2.c4b4.a2b2.b4a5.b2a3.a5a6.a3a4.a6a7.a4a5.a7b8.a5a6.b8a8.a6b6.a8b8.b6c6.b8a7.c6c7.a7a8.c7c8.a8a7.c8c7.a7a8.c7b6.a8b8.b6c6.b8c8.c6d6.c8d8.d6c6.d8c8.c6d6.c8d8.d6d5.d8c8.d5c4.c8b8.c4b4.b8a7.b4a4.a7a6.a4b4.a6b6.b4c4.b6a5.c4c5.a5a6.c5c6.a6a7.c6c5.a7a6.c5c4.a6a5.c4c3.a5a6.c3d4.a6a5.d4c3.a5a6.c3d4.a6a5.d4c4.a5a4.c4c3.a4a3.c3c2.a3b4.c2b2.b4a5.b2a3.a5a6.a3a4.a6a7.a4a5.a7b7.a5b5.b7a7.b5c4.a7b7.c4b5.b7a7.b5c4.a7b7.c4d5.b7b6.d5d6.b6a7.d6e6.a7b6.e6d6.b6a7.d6d5.a7b6.d5e6.b6c6.e6e7.c6c7.e7e6.c7d8.e6d6.d8c8.d6e6.c8d8.e6d5.d8c7.d5c5.c7b7.c5c4.b7a7.c4b5.a7b7.b5a5.b7a7.a5b5.a7b7.b5c4.b7a7.c4d4.a7b6.d4d5.b6b5.d5d6.b5b4"
+    },
+    {
+      "gameId": "c2c4-22-55-rules-b",
+      "mask": 22,
+      "seed": 55,
+      "opening": [
+        "c2c4",
+        "e7e5",
+        "b1c3",
+        "g8f6"
+      ],
+      "mode": "rules",
+      "side": "b",
+      "status": "repetition",
+      "winner": null,
+      "plies": 102,
+      "replay": "22.c2c4.e7e5.b1c3.g8f6.c3e4.f6e4.b2b4.g7g5.e2e4.b7b5.g2g4.h7h5.c4b5.h5g4.d1b3.c8f3.g1f3.a7a5.f1h7.b8h7.b4b6.c7b6.b3c4.d8b6.e1g1.b6a6.c4a6.e8c8.a2a4.f7f5.e4f5.d7d5.d2d4.e5d4.c1b2.d5d3.a1c1.f8c5.f1d1.d3d2.c1c2.h8h3.b2a3.h3c3.c2c3.c5a3.f2f4.d8e8.f4f6.e8e1.g1f2.e1e2.f2g1.e2g2.g1h1.g2g1.h1a1.g1f1.f6f8q.f1f8.h2h4.g5g3.h4h6.g3g1q.h6h8q.g1h8.a1h1.c8b8.d1b1.b8a7.b1b7.a7a6.b7a7.a6h5.a7h7.h5a6.h7a7.a6h5.a7h7.h5a6.h7h6.a6a7.h6a6.a7h7.a6a7.h7h6.a7a6.h6g7.a6g6.g7h7.g6g7.h7a6.g7g6.a6h5.g6g5.h5a6.g5g6.a6h5.g6h6.h5g4.h6g6.g4h5"
+    },
+    {
+      "gameId": "g1f3-18-55-rules-w",
+      "mask": 18,
+      "seed": 55,
+      "opening": [
+        "g1f3",
+        "d7d5",
+        "g2g3",
+        "b8c6"
+      ],
+      "mode": "rules",
+      "side": "w",
+      "status": "checkmate",
+      "winner": "b",
+      "plies": 78,
+      "replay": "18.g1f3.d7d5.g2g3.b8c6.f3e5.c6e5.e2e4.e7e5.f1b5.c7c6.b5d3.c6c4.d3e2.d5e4.d2d4.f8b4.c2c3.b4d6.c1g5.f7f6.d1a4.b7b5.e2h5.g7g6.a4c2.f6g5.h5f3.e5e4.c2e2.g6g4.f3g2.a7a5.f2f3.h7h5.f3e4.d8e7.g2a8.e7e2.e1g1.c8f5.f1e1.f5e4.b1d2.g8e7.d2e4.e8g8.h2h4.f8f2.a2a4.f2g2.g1h1.g2h2.h1g1.h2g2.g1h1.g2h2.h1g1.h2h1.g1g2.h1e1.a1e1.b5a4.e1e6.a5a4.e6h6.e7g6.b2b4.a4a2.b4b6.a2a1q.h6h8.g6h8.b6b8q.d6b8.g2f2.a1e1.f2g2.e1g1"
+    },
+    {
+      "gameId": "g1f3-18-55-rules-b",
+      "mask": 18,
+      "seed": 55,
+      "opening": [
+        "g1f3",
+        "d7d5",
+        "g2g3",
+        "b8c6"
+      ],
+      "mode": "rules",
+      "side": "b",
+      "status": "repetition",
+      "winner": null,
+      "plies": 193,
+      "replay": "18.g1f3.d7d5.g2g3.b8c6.f3e5.c6e5.e2e4.e7e5.f1b5.c7c6.b5d3.c6c4.d3e2.d5e4.d2d4.e5d4.d1d8.f8b4.c2c3.b4d6.e1g1.f7f5.e2h5.g7g6.h5f3.g6g4.f1e1.c8e6.f3d5.e8c8.d5e6.f5f3.g3f4.g4g2.h2g3.g8f6.b2b4.h8g8.c1g5.h7h6.g1f1.h6g5.f2f4.g8g1.f1f2.g1e1.b1d2.d8e8.a2a4.e8e2.f2f1.e2f2.f1g1.f2g2.g1h1.g2h2.h1g1.h2g2.g1h1.g2h2.h1g1.h2h1.g1g2.h1a1.d2e4.f6e4.f4f6.d6f8.f6f7.b7b5.a4b5.a7a6.g2f1.a6a4.b4a5.c8b7.f1e1.b7a8.e1d1.a8b7.d1c1.f8h6.c1b1.h6f8.b1a1.b7a8.a1a2.a8b7.a2a1.b7a8.a1a2.a8b8.a2a1.b8b7.a1a2.b7a8.a2b1.a8b8.b1a1.b8b7.a1a2.b7a8.a2a1.a8b8.a1a2.b8c7.a2a1.c7b8.a1a2.b8c7.a2a1.c7c8.a1a2.c8d7.a2a1.d7c7.a1a2.c7c8.a2b1.c8d7.b1a1.d7c7.a1a2.c7c8.a2b1.c8d8.b1a2.d8e7.a2a1.e7d7.a1a2.d7d8.a2b2.f8a3.b2a1.a3b2.a1a2.b2a3.f7f8q.a3f8.a2a1.d8c7.a1a2.c7b6.a2a1.b6a5.a1a2.a5b5.a2a3.b5a5.a3a2.a5b5.a2a3.b5a6.a3a4.a6a7.a4a5.a7b7.a5b5.b7c7.b5c5.c7b7.c5b5.b7c7.b5c5.c7b8.c5b6.b8c8.b6c6.c8b8.c6b6.b8c8.b6c6.c8d8.c6d6.d8e8.d6e6.e8d8.e6d6.d8e8.d6e6.e8f8.e6f6.f8g8.f6g6.g8f8.g6f6.f8g8.f6g6.g8h8.g6h6.h8g8.h6g6"
+    },
+    {
+      "gameId": "g1f3-22-55-rules-b",
+      "mask": 22,
+      "seed": 55,
+      "opening": [
+        "g1f3",
+        "d7d5",
+        "g2g3",
+        "b8c6"
+      ],
+      "mode": "rules",
+      "side": "b",
+      "status": "checkmate",
+      "winner": "w",
+      "plies": 73,
+      "replay": "22.g1f3.d7d5.g2g3.b8c6.f1c6.c7c5.b2b4.c5b4.e2e4.d5e4.e1g1.g7g5.c2c4.c8d7.h2h4.d7f1.c1b2.e7e5.d1a4.d8d7.a4d7.e5e3.d2e3.g5g4.b2h8.g4f3.b1h2.f8h2.a1d1.h7h5.a2a4.h5a4.f2f4.f7f5.g3g5.f5g4.f4f6.e8f7.d1d7.f7f8.d7f7.f8e8.f7f8.e8d7.f8d8.a8d8.f6f8q.g8e7.f8d2.d7e8.d2f8.e8d7.f8d2.d7e8.d2d7.e8f8.d7e8.f8g7.e8g2.e7g6.h4h5.b7b5.c4c6.b5b3.h5g6.g7h7.g2g6.h7a6.c6c8q.a6a5.c8c5.a5a4.g6g4"
+    },
+    {
+      "gameId": "g1f3-22-55-rules-w",
+      "mask": 22,
+      "seed": 55,
+      "opening": [
+        "g1f3",
+        "d7d5",
+        "g2g3",
+        "b8c6"
+      ],
+      "mode": "rules",
+      "side": "w",
+      "status": "checkmate",
+      "winner": "w",
+      "plies": 79,
+      "replay": "22.g1f3.d7d5.g2g3.b8c6.f1c6.c7c5.c2c4.h7h5.e2e4.d5d3.e4e6.f7e6.e1g1.a7a5.b2b4.c5b4.c4c5.b7b5.c5b6.g7g5.d1b3.d8d5.b3d5.e7e5.h2h4.e5e3.f2e3.f8h2.f3h2.c8f5.g3g4.h5g4.c1b2.g8f6.b2f6.a5h4.a1h1.h8h1.f1c1.g5g3.a2a4.f5b1.c1e1.e8d7.e1e7.d7c6.e7c7.c6b6.a4a5.b6a6.c7c6.a6h5.c6c5.h5a6.c5c6.a6h5.a5a7.g3g2.c6c5.h5a4.c5c4.a4h3.c4h4.h3a2.h4a4.a2h3.a4h4.h3a2.h4h2.a2a1.h2b2.a8b8.b2b8.a1a2.a7a8q.a2h3.a8a4.h3g3.a4g4"
+    },
+    {
+      "gameId": "d2d4-18-55-rules-b",
+      "mask": 18,
+      "seed": 55,
+      "opening": [
+        "d2d4",
+        "g8f6",
+        "g1f3",
+        "g7g6"
+      ],
+      "mode": "rules",
+      "side": "b",
+      "status": "repetition",
+      "winner": null,
+      "plies": 132,
+      "replay": "18.d2d4.g8f6.g1f3.g7g6.c2c4.g6g4.f3e5.d7d6.d1a4.c7c6.e5d7.b8d7.b2b4.b7b5.c4b5.f6e4.f2f3.e4f2.b4b6.a7b6.a4c4.f2h1.f3g4.e7e5.d4e5.d6d5.c4d4.d8h4.d4h4.f8d6.a2a4.c6c4.a4a6.c4c2.b1c3.d5d4.c3d5.d6b4.d5b4.e8g8.h2h4.d4d2.e2d3.f8d8.f1d3.d8d4.g2g4.c8e6.h4h6.e6c4.d3c4.a8e8.e1f2.e8e2.f2g3.e2g2.g3h4.g2h2.h4g3.d4d3.c1e3.h2g2.g3f4.d3d4.f4f3.g2g3.f3f2.g3g2.f2f3.g2g3.f3f2.g3f3.f2g2.f3f2.e3f2.d4d2.g2f3.d2f2.f3g3.f2g2.g3h4.g2h2.h4g3.h2g2.g3h4.g2h2.h4g3.h2h3.g3g2.h3g3.g2h2.g3g2.h2h3.g2g3.h3h2.g3g2.h2h3.c2c1q.a6a8q.c1c8.a8c8.g2h2.h3g3.h2h3.g3g2.h3h2.g2g1.h2g2.g1h1.g2h2.h1g1.h2g2.g1f1.g2f2.f1e1.f2e2.e1f1.e2f2.f1e1.f2e2.e1d1.e2d2.d1c1.d2c2.c1b1.c2b2.b1c1.b2c2.c1b1.c2b2.b1c1.b2c2"
+    },
+    {
+      "gameId": "d2d4-22-55-rules-b",
+      "mask": 22,
+      "seed": 55,
+      "opening": [
+        "d2d4",
+        "g8f6",
+        "g1f3",
+        "g7g6"
+      ],
+      "mode": "rules",
+      "side": "b",
+      "status": "checkmate",
+      "winner": "b",
+      "plies": 80,
+      "replay": "22.d2d4.g8f6.g1f3.g7g6.b2b4.g6g4.f3e5.d7d6.e5c4.b7b5.c4a5.f8a5.c1f6.c7c5.d4c5.e7e5.h2h4.d6d4.f2f4.c8f5.e2e4.d4d2.c2d3.d8d4.d1d4.f5e6.f4f5.e6c4.f1c4.e8g8.e1g1.a7a5.h4h6.a5a3.b1c3.b8c6.c3d5.c6d4.d5e7.g8h8.g1h1.a8a4.g2g3.d4c2.a1d1.c2e3.f5f6.e3d1.f1d1.f8d8.d1d8.h8a8.h1a1.a8h8.a1h1.h8a8.h1a1.a4a6.e7c6.a8h8.a1h1.h8a8.h1a1.a8h8.c6e7.a6d6.e7d5.d6c6.a1h1.c6c1.h1g2.c1c2.g2f1.c2a2.f1g1.a3a1q.g1f2.a1a2.f2e1.a2e2"
+    },
+    {
+      "gameId": "d2d4-22-55-rules-w",
+      "mask": 22,
+      "seed": 55,
+      "opening": [
+        "d2d4",
+        "g8f6",
+        "g1f3",
+        "g7g6"
+      ],
+      "mode": "rules",
+      "side": "w",
+      "status": "checkmate",
+      "winner": "b",
+      "plies": 44,
+      "replay": "22.d2d4.g8f6.g1f3.g7g6.b2b4.g6g4.f3e5.d7d6.e5c4.b7b5.c4e3.a7a5.c1f6.a5b4.h2h4.f8c3.b1c3.c7c5.e3d5.e8g8.d1d2.h7h6.d4c5.e7e6.d5e7.g8h7.e7c6.b8c6.d2c3.d6d4.c3c5.b5b3.c2b3.c8h5.e1d2.a8c8.c5e5.c8c2.d2e1.d4d2.e1d1.c2c1.a1c1.h5a4"
+    },
+    {
+      "gameId": "d2d4-18-55-rules-w",
+      "mask": 18,
+      "seed": 55,
+      "opening": [
+        "d2d4",
+        "g8f6",
+        "g1f3",
+        "g7g6"
+      ],
+      "mode": "rules",
+      "side": "w",
+      "status": "checkmate",
+      "winner": "w",
+      "plies": 75,
+      "replay": "18.d2d4.g8f6.g1f3.g7g6.e2e4.e7e5.b2b4.g6g4.f3g5.h7h6.g5h7.f6h7.h2h4.b7b5.f2f4.a7a5.f4f6.a5b4.a2a4.f8b4.c2c3.b4a5.a4b5.e8g8.d1d2.c7c5.d4d6.c5c4.h4h5.a5b6.a1a8.b6e3.d2d5.c8b7.d5b5.b7c6.b5b4.b8a6.b4b2.a6c5.c1e3.c6a4.b2d2.g4g3.b1a3.f8e8.a3b5.a4b3.b5c7.e8f8.c7d5.g8h7.d5b6.f8e8.d2d5.b3a4.b6a4.d8a5.f1e2.a5a1.d5d1.a1d1.e1g1.e8b8.f1b1.b8b1.e2g4.h7g8.g4f5.c5b3.f5d7.g8h7.d6d8q.b3a1.d8g8"
+    },
+    {
+      "gameId": "e2e4-22-55-rules-b",
+      "mask": 22,
+      "seed": 55,
+      "opening": [
+        "e2e4",
+        "c7c5",
+        "g1f3",
+        "d7d6"
+      ],
+      "mode": "rules",
+      "side": "b",
+      "status": "checkmate",
+      "winner": "w",
+      "plies": 67,
+      "replay": "22.e2e4.c7c5.g1f3.d7d6.f1b5.b8c6.b5c6.b7b5.b2b4.c8f3.d1b7.g7g5.b7c6.d8d7.c6d7.c5b4.e1g1.e8c8.a2a4.f8b4.c2c3.b4c5.d2d4.c5b6.a4a5.b6c7.g2g4.h7h5.h2h4.h5g4.h4g5.g8f6.f2f4.h8h1.a1h1.d8h8.c1f6.h8g8.g1h1.b5b3.c3b4.g8g4.b1h2.g4g1.f1g1.f7f5.h2a4.f5e4.f4f6.e7f6.h1a1.d6d5.a1h1.c7d6.a5a6.d6g1.a4b6.c8d8.b6h5.g1d6.h5a7.d6f4.a6a8q.d8c7.a8b7.c7d6.b7d7"
+    },
+    {
+      "gameId": "e2e4-22-55-rules-w",
+      "mask": 22,
+      "seed": 55,
+      "opening": [
+        "e2e4",
+        "c7c5",
+        "g1f3",
+        "d7d6"
+      ],
+      "mode": "rules",
+      "side": "w",
+      "status": "checkmate",
+      "winner": "b",
+      "plies": 92,
+      "replay": "22.e2e4.c7c5.g1f3.d7d6.f1b5.b8c6.b5c6.b7b5.b2b4.c8f3.d1b7.g7g5.e1g1.d6d4.e4d5.h7h5.d2d4.c5d4.f1d1.d8c7.b7c7.a7a5.c1e3.f8g7.e3h8.g7a1.d1d8.a8d8.f2f4.g5f4.b4a5.e7e5.h2h4.e5e3.g1h2.e3e1q.g2g3.e1e2.h2a1.b5b4.g3g5.h5g4.h4h6.e2e5.c2c3.b4c3.b1c3.e5e1.a1b2.e1b6.c3b5.b6f2.b2a1.f2e1.a1h2.e1g3.h2a1.g3e1.a1h2.e1g3.h2a1.g3g1.a1b2.g1b4.b2a1.b4g1.a1b2.g1b4.b2a1.b4b2.a1h1.b2h2.h1a1.h2b2.a1h1.b2h2.h1a1.h2h1.a1b2.h1c1.b2b3.c1b1.b3a4.b1a8.a4h4.a8e4.h4a5.e4a4.a5h5.g8f6.h5g5.a4f4"
+    },
+    {
+      "gameId": "e2e4-18-55-rules-w",
+      "mask": 18,
+      "seed": 55,
+      "opening": [
+        "e2e4",
+        "c7c5",
+        "g1f3",
+        "d7d6"
+      ],
+      "mode": "rules",
+      "side": "w",
+      "status": "checkmate",
+      "winner": "b",
+      "plies": 62,
+      "replay": "18.e2e4.c7c5.g1f3.d7d6.f1b5.b8c6.b5c6.e7e5.e1g1.d6d4.c2c4.a7a5.d1a4.c8d7.a4b3.a5a4.b3d3.b7b5.b2b4.g7g5.g2g4.f7f5.e4f5.e5e4.f1e1.g8e7.d3c2.e4f3.c1b2.a4a3.b2c1.d4d3.c2c3.f8g7.c3b3.g7a1.c4b5.c5c4.b4b6.c4b3.b6b8q.a8b8.b1c3.e8g8.c3e4.e7d5.h2h3.h7h5.g1h1.h5g4.h3h5.g5h4.e1g1.d7g4.e4f6.d5f6.f2f4.d8h4.h1g2.g4e2.c1b2.h4h2"
+    },
+    {
+      "gameId": "e2e4-18-55-rules-b",
+      "mask": 18,
+      "seed": 55,
+      "opening": [
+        "e2e4",
+        "c7c5",
+        "g1f3",
+        "d7d6"
+      ],
+      "mode": "rules",
+      "side": "b",
+      "status": "checkmate",
+      "winner": "b",
+      "plies": 68,
+      "replay": "18.e2e4.c7c5.g1f3.d7d6.f1b5.b8c6.b5c6.e7e5.e1g1.d6d4.c2c4.b7b5.c4b5.a7a5.d1b3.g7g5.a2a4.g5g4.f3g5.c5c4.b3b5.c8d7.b5d5.d7c6.d5d8.h7h6.g5h7.e8c8.h7f8.h6h4.b2b4.a5b4.a4a6.c6a8.a1a5.g8f6.a5c5.c8d7.c5c7.d7e8.c7e7.e8f8.d2d3.c4c2.c1h6.f8g8.f1c1.c2b1.h6g7.h8h7.g7f6.f7f5.e7e8.d8e8.c1c8.g8f7.c8a8.h7h8.a6a8q.h8a8.e4f5.e5e4.d3e4.d4d2.f2f4.d2d1q.g1f2.d1e1"
+    }
+  ]
+}

@@ -159,6 +159,17 @@ async function audit(dir, plan, manifest) {
   }
 }
 
+// Search code can change after the dataset ships. A completed, published
+// archive can still be audited, but never resume generation across versions.
+function publishedRun(dir, plan, saved) {
+  if (!saved || !isDeepStrictEqual({...plan, generatorSha256: saved.generatorSha256}, saved)) return false;
+  const hashes = fs.readFileSync(path.join(__dirname, "../experiments/friendly-fire-kamikaze.sha256"), "utf8");
+  return ["plan.json", "manifest.json"].every(name => {
+    const digest = createHash("sha256").update(fs.readFileSync(path.join(dir, name))).digest("hex");
+    return hashes.split("\n").includes(digest + "  ml/experiments/friendly-fire-kamikaze/" + name);
+  });
+}
+
 async function run(command, plan, dir, progress = () => {}) {
   const settings = path.join(dir, "plan.json");
   const marker = path.join(dir, "manifest.json");
@@ -166,10 +177,12 @@ async function run(command, plan, dir, progress = () => {}) {
     fs.mkdirSync(dir, {recursive: true});
     if (!fs.readdirSync(dir).length) writeAtomic(settings, json(plan));
   }
-  if (!fs.existsSync(settings) || !isDeepStrictEqual(plan, readJson(settings))) {
+  const saved = fs.existsSync(settings) && readJson(settings);
+  const complete = fs.existsSync(marker);
+  if (!isDeepStrictEqual(plan, saved) && !(complete && publishedRun(dir, plan, saved))) {
     throw new Error("No matching plan in " + dir + ". Check config, source and Node version or choose a fresh --out.");
   }
-  if (command === "verify" || fs.existsSync(marker)) {
+  if (command === "verify" || complete) {
     const manifest = readJson(marker);
     await audit(dir, plan, manifest);
     return manifest;

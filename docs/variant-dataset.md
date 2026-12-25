@@ -21,9 +21,9 @@ For training, use `train.jsonl` and `validation.jsonl` directly. The positions a
 
 ## The first 2,840 games
 
-On December 14, 2026, I finished generating **95,808 positions**. I haven’t trained a network on them yet.
+On December 14, 2026, I finished generating **95,808 positions**. I used them to [compare networks trained with and without the rules](variant-results.md).
 
-| File | Variants | Games | Positions kept | What I’ll use it for |
+| File | Variants | Games | Positions kept | What I used it for |
 | --- | ---: | ---: | ---: | --- |
 | `train.jsonl` | 23 | 2,300 | 77,558 | Fit the weights |
 | `validation.jsonl` | 23 | 230 | 7,905 | Choose the model and settings |
@@ -35,7 +35,7 @@ Of the 2,840 games, 1,238 ended in checkmate. I stopped the other 1,602 after 44
 
 After skipping the openings I had 97,357 labelled positions. I threw out 1,539 repeats within individual files and another 10 positions from `familiar.jsonl` where the pieces had turned up on the same squares in training under different rules. After filtering, no two files shared a board.
 
-I’ll leave both test sets alone until I’ve picked the model. The familiar set gives me a comparison. If the network does badly on both sets, I’d have a hard time blaming the new rules.
+I picked each checkpoint on the validation set before scoring either test set. The familiar set gives me a comparison. If the network does badly on both sets, I’d have a hard time blaming the new rules.
 
 The numbers in the [game links](../src/challenges.js) add up. Friendly fire is 1, Kamikaze 2, Wrap around 4, Two-way pawns 8 and Jump pawns 16. The eight unseen variants are **3, 7, 11, 15, 19, 23, 27 and 31**.
 
@@ -100,7 +100,9 @@ The last two checks use just the first 768 inputs, after rotating Black’s posi
 
 ## Check a run
 
-The [build script](../scripts/variant-dataset.js) writes `plan.json` before the first game. It records the config, Node version and a hash of the generator and engine code. If any of those change, choose a fresh directory with `--out` on both build and verify. The compressed games under `games/` let an interrupted run resume.
+The [build script](../scripts/variant-dataset.js) writes `plan.json` before the first game. It records the config, Node version and a hash of the generator and engine code. If any of those change, generate new games in a fresh directory with `--out` on both build and verify. The compressed games under `games/` let an interrupted run resume.
+
+The published archive predates the change to how the search handles repetitions. You can still verify it with the original config and Node version. The script checks the plan and manifest against the published checksums before accepting the older engine hash. It can’t resume an interrupted build across engine versions.
 
 `games.jsonl` lists the players, game IDs, seeds, rules, results and moves. Take a row’s `source.gameId`, look it up there and append the `replay` value to `?replay=` in the game URL. The position at `source.ply` is the one the teacher evaluated before that move.
 
