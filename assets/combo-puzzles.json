@@ -1,0 +1,306 @@
+{
+  "m1": [
+    [
+      5,
+      "wra8 wpg7 wpd4 brg4 wrc3 bpe3 wkf1 bkh1",
+      "c3h3"
+    ],
+    [
+      6,
+      "wrc6 wqf6 wnd4 brg4 bka1 wkc1 wqe1",
+      "f6b2"
+    ],
+    [
+      9,
+      "wpe7 bnf6 wpg5 bkh3 wrg2 wrf1 wkg1",
+      "f1f3"
+    ],
+    [
+      17,
+      "wbe8 bkh8 wbb7 wkh6 bpf5 wpg5 wqa4",
+      "a4e8"
+    ],
+    [
+      18,
+      "bka8 wka6 bre5 wrb3 wpg3 wnd2",
+      "b3b8"
+    ],
+    [
+      12,
+      "wqh8 bpb7 wph4 wbg3 bkf1 wkh1",
+      "h8f2"
+    ],
+    [
+      20,
+      "bkh8 wkh6 bra5 wbe3 wqe2 bnh2",
+      "e2c8"
+    ],
+    [
+      3,
+      "bka8 wkc6 bpf4 wpc3 bne1 wqg1",
+      "g1a7"
+    ],
+    [
+      5,
+      "wqg8 wpc6 wph6 bqa5 wkf3 bbd2 bke1",
+      "g8e2"
+    ],
+    [
+      6,
+      "brg8 wpg2 bkc1 wke1 wqf1",
+      "f1b1"
+    ],
+    [
+      9,
+      "wbc8 bke8 wkg8 wrf7 wrc6 bre5 brh3 wng1",
+      "c6c8"
+    ],
+    [
+      17,
+      "wqb6 bpe5 wre3 wph3 bbd2 wkf2 bkh1",
+      "e3h3"
+    ],
+    [
+      18,
+      "bka8 wkc8 wrc7 wpd5 wrg5 bne4 bpc3",
+      "c7a7"
+    ],
+    [
+      12,
+      "bkc8 bnh7 wkd6 wbc5 wrd4 wqf2",
+      "f2c7"
+    ],
+    [
+      20,
+      "bka8 wkc8 wbg8 wqh4 bpe2 wrf2 bna1 wnd1",
+      "f2a2"
+    ],
+    [
+      3,
+      "wpa6 wne6 bbh5 wnh4 wka3 wqb3 brd2 bka1",
+      "b3b1"
+    ],
+    [
+      5,
+      "bkf8 wpc7 wkh7 wqe5 bre4 bpg3 wqb1 wnh1",
+      "b1f5"
+    ],
+    [
+      6,
+      "brd8 wbd7 wqf7 bpg5 wka3 wpd3 bkb1",
+      "f7d1"
+    ],
+    [
+      9,
+      "bka8 wbc8 wka6 wpb4 wqc4 wre4 brd3",
+      "c4c8"
+    ],
+    [
+      17,
+      "bne8 wpf7 bnd5 wna4 wrg4 wnh4 wkf2 bkh1",
+      "g4h4"
+    ],
+    [
+      18,
+      "wrh7 wnc3 wkf3 brg2 bkg1",
+      "h7h1"
+    ],
+    [
+      12,
+      "wqc8 brh6 wqe4 wka3 bka1",
+      "c8a2"
+    ],
+    [
+      20,
+      "wke8 bkg8 wqf6 wpa5 bpe5 wph2 bnd1 wqh1",
+      "h1f7"
+    ],
+    [
+      3,
+      "bnc8 wbd7 wba6 wrd2 bka1 wkc1",
+      "d2a2"
+    ],
+    [
+      5,
+      "bke8 wbg8 bpe7 wkd6 wnf3 bqa2 wqb2",
+      "b2e7"
+    ],
+    [
+      6,
+      "wqf8 bpc6 wpg5 wng4 wpa2 bka1 wkc1",
+      "f8h8"
+    ],
+    [
+      9,
+      "bpa7 bqf6 wrd5 wrf5 wpd4 bke4 wkd2",
+      "d4d3"
+    ],
+    [
+      17,
+      "bkh8 wkf7 wpg6 wnc2 bph2",
+      "g6g8q"
+    ],
+    [
+      18,
+      "wkf8 bkh8 wrb7 wne5 bnh4",
+      "b7h7"
+    ],
+    [
+      12,
+      "wqg6 bbf4 wng4 wnh4 wkf2 bkh1",
+      "g6a8"
+    ]
+  ],
+  "m2": [
+    [
+      3,
+      "bkf8 wpf6 wnd5 wqe5 wrf5 bqe3 bra2 wkb1",
+      "d5f6"
+    ],
+    [
+      3,
+      "bkg8 wpg7 wne6 wqe5 bqf3 wrg3 brf2 wke1",
+      "e6g7"
+    ],
+    [
+      3,
+      "bke8 wpe6 wnc5 wre5 wqc4 brd3 brg2 wke1",
+      "c5e6"
+    ],
+    [
+      3,
+      "wnf8 bkh8 wph7 wqh5 brg4 wrh3 bre2 wkb1",
+      "f8h7"
+    ],
+    [
+      3,
+      "bkc8 wpc7 wne6 wqc5 wrc3 brf3 brg2 wkd1",
+      "e6c7"
+    ],
+    [
+      3,
+      "bkd8 wne7 wpd5 bpg5 bra4 wbc4 wrd3 wqf3 brc2 wkd1",
+      "e7d5"
+    ],
+    [
+      3,
+      "bkh8 wqa7 wng7 wph5 wrh4 brf3 brg2 wkc1",
+      "g7h5"
+    ],
+    [
+      3,
+      "bkb8 wpb6 wrb5 wbc5 wbf5 wqb4 bqg4 bpd3 brg2 wke1",
+      "c5b6"
+    ],
+    [
+      7,
+      "bkc8 wpc6 wng6 brb5 wqc5 wne5 wrc4 bpa3 brf2 wkc1",
+      "e5c6"
+    ],
+    [
+      7,
+      "bka8 wnf6 wpa5 bqb5 wrc5 wra4 bpe4 wqg3 brh2 wkc1",
+      "c5a5"
+    ],
+    [
+      7,
+      "bkh8 wph7 wrh6 brc5 wbf5 wqg3 brg2 wkd1",
+      "f5h7"
+    ],
+    [
+      7,
+      "bkh8 wqe7 wph6 wpg5 wrh4 brd3 bre2 wkc1",
+      "g5h6"
+    ],
+    [
+      7,
+      "bka8 wpa5 wra4 wnb3 wqc3 brd3 brb2 wke1",
+      "b3a5"
+    ],
+    [
+      7,
+      "bkd8 wne8 wpd6 wqc5 wrd4 brf3 brc2 wkd1",
+      "e8d6"
+    ],
+    [
+      7,
+      "wne8 bkf8 wbb7 wpf6 bpb5 brc5 wqf5 wrf3 brg2 wkd1",
+      "e8f6"
+    ],
+    [
+      7,
+      "bkh8 wqd7 wph6 wpg5 wrh4 brc3 brd2 wkb1",
+      "g5h6"
+    ],
+    [
+      11,
+      "bka8 wpa6 wrc6 wra5 brh4 wqc3 brb2 wke1",
+      "c6a6"
+    ],
+    [
+      11,
+      "bka8 wpa6 bpg6 wbc4 wnd4 bqe4 wra3 wqc3 brh2 wkf1",
+      "c4a6"
+    ],
+    [
+      11,
+      "wnf8 bkh8 wph7 wrh6 wqh5 bqg3 brg2 wkf1",
+      "f8h7"
+    ],
+    [
+      11,
+      "wnd8 bke8 wpe6 bqb5 wqd5 wre5 brf2 wke1",
+      "d8e6"
+    ],
+    [
+      11,
+      "bka8 wnb7 wqg7 wpa5 bqc5 wra3 brf2 wkg1",
+      "b7a5"
+    ],
+    [
+      11,
+      "bkh8 wbc6 wph5 bpc4 wnf4 wrh4 bra3 wqf3 bre2 wkb1",
+      "f4h5"
+    ],
+    [
+      11,
+      "bka8 wpa5 wbe5 wra4 wqb4 wnc4 bqb3 bpe2 brg2 wkc1",
+      "c4a5"
+    ],
+    [
+      11,
+      "bkf8 bpa7 wpf5 wqd4 wrf4 wna3 bre3 wbc2 brg2 wkd1",
+      "c2f5"
+    ],
+    [
+      15,
+      "bkf8 wpf7 wnd6 wrf6 wqh5 bqg4 brd2 wkf1",
+      "d6f7"
+    ],
+    [
+      15,
+      "wne8 bkf8 wpf6 wqf5 wrf4 brc3 brg2 wkb1",
+      "e8f6"
+    ],
+    [
+      15,
+      "bka8 wqc7 wpa6 wrc6 wra4 brh3 bre2 wkg1",
+      "c6a6"
+    ],
+    [
+      15,
+      "bkd8 wpd6 wrd5 wnf5 wqf4 brg4 brb2 wkf1",
+      "f5d6"
+    ],
+    [
+      15,
+      "bka8 wqf7 wpa6 wrc6 wra5 wbg5 bqh3 bpc2 bre2 wkc1",
+      "c6a6"
+    ],
+    [
+      15,
+      "wng8 bkh8 bpe6 wph6 wrh5 wqa3 brb3 wrf3 brf2 wkc1",
+      "g8h6"
+    ]
+  ]
+}

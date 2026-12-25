@@ -382,3 +382,15 @@ main[data-mode=play] #feedback { margin:20px 0; padding-top:20px }
 #cf-buttons button { min-height:30px; padding:4px 8px; font-size:.78rem; border-radius:6px; background:#f7f3ea }
 #cf-buttons button[aria-pressed=true] { background:var(--rust); color:#fffaf4; border-color:transparent }
 #cf-result { margin-top:8px; font-size:.82rem; line-height:1.4; color:var(--ink) }
+#ladder { margin-top:10px; gap:6px }
+#ladder button {
+  flex:1; min-height:34px; padding:5px 8px; font-size:.8rem; border-radius:8px;
+  background:#ece6da; border:1px solid transparent; color:var(--muted); margin:0;
+}
+#ladder button[aria-selected=true] { background:var(--ink); color:var(--paper) }
+#ladder button.solved::after { content:" ✓"; color:#406336; font-weight:700 }
+#ladder button[aria-selected=true].solved::after { color:#9ae08a }
+@media(max-width:850px){
+  #ladder { order:2; width:100%; margin-top:2px }
+  #ladder button { min-height:32px; font-size:.76rem; padding:4px 4px }
+}

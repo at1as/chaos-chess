@@ -5,6 +5,7 @@
   "description": "A browser-based chess variant sandbox where you can mix friendly fire, kamikaze captures, wrap-around movement, and experimental pawn rules into standard chess.",
   "scripts": {
     "test": "node --test",
+    "test:fast": "node --test tests/engine.test.js tests/fast-engine.test.js tests/fast-search.test.js tests/challenges.test.js tests/combo-puzzles.test.js tests/computer-engines.test.js tests/index-html.test.js tests/position-encoder.test.js tests/move-encoder.test.js",
     "selfplay": "node scripts/selfplay.js",
     "benchmark": "node scripts/benchmark.js",
     "export-dataset": "node scripts/export-dataset.js",
