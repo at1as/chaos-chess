@@ -17,7 +17,8 @@
   const color = side => side === "w" ? "White" : "Black";
   const square = coord => chess.coordToAlgebraic(coord.x,coord.y);
   const rulesKey = "chaos-chess.variant-settings";
-  let puzzles, puzzle, match, mode, pending, shared;
+  let puzzles, comboPuzzles, puzzle, match, mode, pending, shared;
+  let puzzleReplyTimer;
   const params = new URLSearchParams(location.search);
   // Save positions in the address bar without reporting each move as navigation.
   // Capture the browser method before the deferred Google tag wraps it.
@@ -98,6 +99,7 @@
     $("play").textContent = daily && savedSetup ? "Game setup" :
       daily && match ? (match.moves ? "Resume replay" : "Resume game") : "Play a game";
     $("calendar").hidden = $("puzzle-actions").hidden = !daily;
+    $("ladder").hidden = !daily || !comboPuzzles;
     $("match").hidden = $("game-options").hidden = daily;
     $("game-actions").hidden = daily || replay;
     $("replay-actions").hidden = !replay;
@@ -109,19 +111,102 @@
     if (changed && main.getBoundingClientRect().top < 0) window.scrollTo(0, 0);
   }
 
-  function openPuzzle(day, fromLink = false) {
-    const next = links.daily(puzzles, day);
-    const key = "chaos-chess.puzzle." + day;
+  function puzzleKeyFor(day, tier) {
+    return "chaos-chess.puzzle." + day + (tier === 1 ? ".combo" : tier === 2 ? ".m2" : "");
+  }
+
+  function findMateIn1Move(game) {
+    for (const m of game.analysis.legalMoves) {
+      const next = chess.applyMove(game.state, m, m.promotion);
+      const a = chess.analyzeState(next);
+      if (a.status === "checkmate") return chess.moveToUci(m, m.promotion);
+    }
+    return null;
+  }
+
+  function openPuzzle(day, fromLink = false, tier = 0) {
+    clearTimeout(puzzleReplyTimer);
+    const useTier = comboPuzzles ? tier : 0;
+    const next = useTier === 0
+      ? {...links.daily(puzzles, day), tier: 0, matesIn: 1}
+      : links.comboDaily(comboPuzzles, day, useTier);
+    const key = puzzleKeyFor(day, useTier);
     const stats = read(key) || {attempts:0, hint:false, revealed:false, solved:false};
     puzzle = {...next, stats, key};
-    if (!fromLink && (stats.solved || stats.revealed)) links.playMove(puzzle.game, puzzle.answer);
+    if (!fromLink && useTier === 0 && (stats.solved || stats.revealed)) links.playMove(puzzle.game, puzzle.answer);
     mode = "daily";
     setLocation("puzzle", day === links.today() ? "today" : day);
     render();
   }
 
   function attempt(move, reveal = false) {
-    const {game, answer, stats, key} = puzzle;
+    clearTimeout(puzzleReplyTimer);
+    const {game, answer, stats, key, matesIn} = puzzle;
+
+    // Mate-in-2 flow
+    if (matesIn === 2) {
+      if (reveal) {
+        while (game.history.length) game.undo();
+        links.playMove(game, answer);
+        const reply = game.analysis.legalMoves[0];
+        if (reply) links.playMove(game, chess.moveToUci(reply, reply.promotion));
+        const finish = findMateIn1Move(game);
+        if (finish) links.playMove(game, finish);
+        if (!stats.solved && !stats.revealed) {
+          stats.revealed = true;
+          save(key, stats);
+        }
+        puzzle.shown = true;
+        puzzle.waitingReply = false;
+        puzzle.wrongFirst = false;
+        render();
+        return;
+      }
+
+      if (game.history.length === 0) {
+        const uci = chess.moveToUci(move, move.promotion);
+        const result = links.playMove(game, uci);
+        window.ChaosSound?.playMove(result.move, game.state.rules, result.analysis);
+        if (uci === answer && result.analysis.status === "active") {
+          puzzle.waitingReply = true;
+          puzzle.wrongFirst = false;
+          render();
+          puzzleReplyTimer = setTimeout(() => {
+            if (!puzzle || puzzle.game !== game) return;
+            const reply = game.analysis.legalMoves[0];
+            if (reply) {
+              const r = links.playMove(game, chess.moveToUci(reply, reply.promotion));
+              window.ChaosSound?.playMove(r.move, game.state.rules, r.analysis);
+            }
+            puzzle.waitingReply = false;
+            render();
+          }, 320);
+          return;
+        }
+        // Wrong first move
+        if (!stats.solved && !stats.revealed) {
+          stats.attempts++;
+          save(key, stats);
+        }
+        puzzle.wrongFirst = true;
+        render();
+        return;
+      }
+
+      // Move 2 (White delivering checkmate)
+      const uci2 = chess.moveToUci(move, move.promotion);
+      const res2 = links.playMove(game, uci2);
+      window.ChaosSound?.playMove(res2.move, game.state.rules, res2.analysis);
+      if (!stats.solved && !stats.revealed) {
+        stats.attempts++;
+        stats.solved = res2.analysis.status === "checkmate";
+        save(key, stats);
+      }
+      render();
+      return;
+    }
+
+    // Standard Mate-in-1 flow (Tier 0 & Tier 1)
     if (game.history.length) game.undo();
     const uci = reveal ? answer : chess.moveToUci(move);
     const result = links.playMove(game, uci);
@@ -147,12 +232,13 @@
       case "kamikaze": return "The " + piece + " and the piece on " + dest + " both disappear, opening a line to the king.";
       case "doubleDirectionPawns": return "The pawn backs up to " + dest + " and puts the king in check.";
       case "jumpPawns": return "The pawn moves two squares to " + dest + " in a single turn.";
+      default: return "Black has no escape under this rule combination.";
     }
   }
 
   function renderPuzzle() {
-    const {game, day, stats, answer} = puzzle;
-    const played = game.uciHistory[0];
+    const {game, day, stats, answer, tier, matesIn} = puzzle;
+    const played = game.uciHistory.length > 0;
     const won = game.analysis.status === "checkmate";
     const date = new Date(day).toLocaleDateString("en-US", {month:"short",day:"numeric",timeZone:"UTC"});
     const prefix = document.createElement("span");
@@ -162,27 +248,52 @@
     if (day.slice(0,4) === links.today().slice(0,4)) year.className = "year";
     year.textContent = ", " + day.slice(0,4);
     $("date").replaceChildren(prefix, date, year);
-    $("headline").textContent = "Mate in one";
+    $("headline").textContent = matesIn === 2 ? "Mate in two" : "Mate in one";
     showRules(game.state.rules);
+
+    for (const btn of $("ladder").children) {
+      const t = Number(btn.dataset.tier);
+      btn.setAttribute("aria-selected", t === tier);
+      const s = read(puzzleKeyFor(day, t));
+      btn.classList.toggle("solved", Boolean(s && s.solved));
+    }
+
+    const activeHintUci = matesIn === 2 && game.history.length === 2 ? (findMateIn1Move(game) || answer) : answer;
+    const locked = Boolean(puzzle.waitingReply) || won || (matesIn === 1 && played) ||
+      (matesIn === 2 && (puzzle.wrongFirst || game.history.length >= 3));
+
     if (won) {
-      const move = chess.getAllLegalMoves(game.history[0].state).find(m => chess.moveToUci(m) === answer);
+      const lastUci = game.uciHistory.at(-1);
+      const prevState = game.history.at(-1).state;
+      const move = chess.getAllLegalMoves(prevState).find(m => chess.moveToUci(m, m.promotion) === lastUci);
       const title = stats.revealed || puzzle.shown ? "Solution" : "Checkmate";
-      status(title + " · " + answer.slice(0,2) + (move.capture ? " × " : " → ") + answer.slice(2), explanation(move), "success");
+      status(title + " · " + lastUci.slice(0,2) + (move?.capture ? " × " : " → ") + lastUci.slice(2), move ? explanation(move) : "Checkmate.", "success");
+    } else if (puzzle.waitingReply) {
+      status("Good move!", "Black is forced to reply…", "b");
+    } else if (matesIn === 2 && game.history.length === 2 && !locked) {
+      if (puzzle.hint) {
+        status("Finish the mate", "Try the " + chess.PIECE_NAMES[game.getPieceAt(...coordPair(activeHintUci)).type].toLowerCase() + " on " + activeHintUci.slice(0,2) + ".", "w");
+      } else {
+        status("White to move · Move 2", "Now deliver checkmate in one!", "w");
+      }
     } else if (played) {
       const reply = game.analysis.legalMoves[0];
       if (!reply) status("Stalemate", "Black can’t move, but the king isn’t in check.");
+      else if (matesIn === 2 && puzzle.wrongFirst) status("Not forcing", "That doesn’t force mate in two. Try a different first move.");
       else status("Black can still move", "For instance, " + square(reply.from) + " to " + square(reply.to) + ".");
     } else if (puzzle.hint) {
-      status("White to move", "Try the " + chess.PIECE_NAMES[game.getPieceAt(...coordPair(answer)).type].toLowerCase() + " on " + answer.slice(0,2) + ".", "w");
-    } else status("White to move", "Which move puts Black in checkmate?", "w");
-    $("hint").querySelector("span").textContent = won ? "Next puzzle" : played ? "Try again" : puzzle.hint ? "Hide hint" : "Hint";
-    $("hint").querySelector("svg").toggleAttribute("hidden", !!played);
+      status("White to move", "Try the " + chess.PIECE_NAMES[game.getPieceAt(...coordPair(activeHintUci)).type].toLowerCase() + " on " + activeHintUci.slice(0,2) + ".", "w");
+    } else status("White to move", matesIn === 2 ? "Find the forcing move that mates in two." : "Which move puts Black in checkmate?", "w");
+
+    const hasNextTier = comboPuzzles && tier < 2;
+    $("hint").querySelector("span").textContent = won ? (hasNextTier ? "Next tier" : "Next puzzle") : locked ? "Try again" : puzzle.hint ? "Hide hint" : "Hint";
+    $("hint").querySelector("svg").toggleAttribute("hidden", locked);
     $("solution").textContent = won ? "Reset" : "Show solution";
     $("share-puzzle").setAttribute("aria-label", stats.solved ? "Share result" : "Share puzzle");
     $("action").disabled = false;
-    $("action").querySelector("span").textContent = "Play with this rule";
+    $("action").querySelector("span").textContent = tier === 0 ? "Play with this rule" : "Play with these rules";
     $("secondary").textContent = day === links.today() ? "Choose your own rules" : "Back to today’s puzzle";
-    ChessBoard.update({game, locked:!!played, highlight:puzzle.hint && !played ? answer.slice(0,2) : "", onMove:attempt});
+    ChessBoard.update({game, locked, highlight:puzzle.hint && !locked ? activeHintUci.slice(0,2) : "", onMove:attempt});
   }
 
   function coordPair(uci) {
@@ -191,9 +302,18 @@
   }
 
   $("hint").onclick = () => {
-    if (puzzle.game.analysis.status === "checkmate") return changeDay(1);
-    if (puzzle.game.undo()) puzzle.hint = false;
-    else {
+    clearTimeout(puzzleReplyTimer);
+    if (puzzle.game.analysis.status === "checkmate") {
+      if (comboPuzzles && puzzle.tier < 2) return openPuzzle(puzzle.day, false, puzzle.tier + 1);
+      return changeDay(1);
+    }
+    const needReset = puzzle.matesIn === 1 ? puzzle.game.history.length > 0 : (puzzle.wrongFirst || puzzle.game.history.length >= 3);
+    if (needReset) {
+      while (puzzle.game.history.length) puzzle.game.undo();
+      puzzle.hint = false;
+      puzzle.wrongFirst = false;
+      puzzle.waitingReply = false;
+    } else {
       puzzle.hint = !puzzle.hint;
       if (!puzzle.stats.solved && !puzzle.stats.revealed) {
         puzzle.stats.hint = true;
@@ -203,12 +323,18 @@
     render();
   };
   $("solution").onclick = () => {
+    clearTimeout(puzzleReplyTimer);
     if (puzzle.game.analysis.status !== "checkmate") return attempt(null, true);
-    puzzle.game.undo();
+    while (puzzle.game.history.length) puzzle.game.undo();
     puzzle.hint = false;
+    puzzle.wrongFirst = false;
+    puzzle.waitingReply = false;
     render();
   };
-  function changeDay(delta) { openPuzzle(links.shiftDate(puzzle.day,delta)); }
+  for (const btn of $("ladder").children) {
+    btn.onclick = () => openPuzzle(puzzle.day, false, Number(btn.dataset.tier));
+  }
+  function changeDay(delta) { openPuzzle(links.shiftDate(puzzle.day,delta), false, 0); }
   $("previous").onclick = () => changeDay(-1);
   $("next").onclick = () => changeDay(1);
   $("daily").onclick = () => loadPuzzle(links.today());
@@ -730,13 +856,26 @@
     $("sharing").showModal();
   }
   $("share-puzzle").onclick = () => {
-    const {day, stats, rule} = puzzle;
+    const {day, stats, rule, tier, matesIn} = puzzle;
     const link = url("puzzle",day);
     const choices = [{name:"Puzzle", description:"The link opens the original position, without the solution.",url:link}];
     if (stats.solved) {
       const tries = stats.attempts === 1 ? "on my first try" : "in " + stats.attempts + " tries";
+      const label = rule ? names[rule][0] : (matesIn === 2 ? "Chaos Mate in 2" : "Combo Mate in 1");
+      const mateLabel = matesIn === 2 ? "Mate in two, " : "Mate in one, ";
       choices.unshift({name:"Result",description:"Your friend gets the same puzzle, without the answer.",url:link,
-        text:"Chaos Chess · " + day + " · " + names[rule][0] + "\nMate in one, " + tries + (stats.hint ? " (with a hint)." : ".")});
+        text:"Chaos Chess · " + day + " · " + label + "\n" + mateLabel + tries + (stats.hint ? " (with a hint)." : ".")});
+    }
+    if (comboPuzzles) {
+      const tiles = [0, 1, 2].map(t => {
+        const s = read(puzzleKeyFor(day, t));
+        return s?.solved ? (s.hint ? "🟨" : "🟩") : s?.revealed ? "🟥" : "⬜";
+      });
+      const solvedCount = [0, 1, 2].filter(t => read(puzzleKeyFor(day, t))?.solved).length;
+      if (solvedCount > 0 && tier > 0) {
+        choices.unshift({name:"Ladder",description:"Share your 3-tier Daily Chaos Ladder grid.",url:link,
+          text:"Chaos Chess · " + day + " · Daily Ladder (" + solvedCount + "/3)\n" + tiles.join(" ")});
+      }
     }
     share("Share puzzle",choices);
   };
@@ -780,9 +919,13 @@
       $("daily").disabled = true;
       main.inert = $("play").disabled = $("help").disabled = true;
       try {
-        const response = await fetch("./assets/puzzles.json");
+        const [response, comboRes] = await Promise.all([
+          fetch("./assets/puzzles.json"),
+          fetch("./assets/combo-puzzles.json").catch(() => null)
+        ]);
         if (!response.ok) throw new Error();
         puzzles = await response.json();
+        if (comboRes && comboRes.ok) comboPuzzles = await comboRes.json();
       } catch {
         return linkError("Couldn’t load the puzzles. You can still play a game.");
       } finally {

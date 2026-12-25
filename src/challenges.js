@@ -74,5 +74,22 @@
     return game;
   }
 
-  return {keys, rulesFor, maskFor, randomRules, today, shiftDate, daily, playMove, encodeGame, decodeGame};
+  function comboDaily(comboPuzzles, day, tier) {
+    if (!/^\d{4}-\d\d-\d\d$/.test(day) || !Number.isFinite(Date.parse(day)) || shiftDate(day, 0) !== day) {
+      throw new Error("That puzzle date doesn’t exist.");
+    }
+    const list = tier === 2 ? comboPuzzles.m2 : comboPuzzles.m1;
+    const n = (Date.parse(day) - launch) / dayMs;
+    const [mask, pieces, answer] = list[((n % list.length) + list.length) % list.length];
+    const rules = rulesFor(mask);
+    const state = chess.createStateFromPieces(pieces.split(" ").map(code => ({
+      color: code[0], type: code[1], square: code.slice(2)
+    })), {rules, castlingRights: {w: {}, b: {}}});
+    const game = new chess.ChessGame(state.rules);
+    game.state = state;
+    game.analysis = chess.analyzeState(state);
+    return {day, game, answer, mask, tier, matesIn: tier === 2 ? 2 : 1};
+  }
+
+  return {keys, rulesFor, maskFor, randomRules, today, shiftDate, daily, comboDaily, playMove, encodeGame, decodeGame};
 }));
