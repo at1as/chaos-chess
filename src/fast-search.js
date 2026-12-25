@@ -256,10 +256,66 @@
       }
     }
 
+    // Transpose fc1W to [boardWidth * hidden] (column-major) so adding/subtracting
+    // a single piece feature is a contiguous 64-element SIMD-friendly loop!
+    var fc1Col = new Float64Array(boardWidth * hidden);
+    for (h = 0; h < hidden; h += 1) {
+      for (i = 0; i < boardWidth; i += 1) {
+        fc1Col[i * hidden + h] = fc1W[h * boardWidth + i];
+      }
+    }
+
     var activeBuf = new Int32Array(80);
     var h1Buf = new Float64Array(hidden);
 
-    return function evaluateFastFilm(fb) {
+    function evalFromAcc(acc, accOffset, fb) {
+      var cr = fb.castling;
+      var turn = fb.turn;
+      var epSq = fb.epSq;
+      var mBase = (fb.rules & 31) * hidden;
+      var hi, j, sum, rowBase;
+
+      // Extra non-piece active features (castling 769..772 + EP 773..836): at most 5!
+      var extraCount = 0;
+      if (turn === fast.WHITE) {
+        if (cr & fast.CASTLE_WK) activeBuf[extraCount++] = 769;
+        if (cr & fast.CASTLE_WQ) activeBuf[extraCount++] = 770;
+        if (cr & fast.CASTLE_BK) activeBuf[extraCount++] = 771;
+        if (cr & fast.CASTLE_BQ) activeBuf[extraCount++] = 772;
+        if (epSq >= 0) activeBuf[extraCount++] = 773 + epSq;
+      } else {
+        if (cr & fast.CASTLE_BK) activeBuf[extraCount++] = 769;
+        if (cr & fast.CASTLE_BQ) activeBuf[extraCount++] = 770;
+        if (cr & fast.CASTLE_WK) activeBuf[extraCount++] = 771;
+        if (cr & fast.CASTLE_WQ) activeBuf[extraCount++] = 772;
+        if (epSq >= 0) activeBuf[extraCount++] = 773 + (63 - epSq);
+      }
+
+      // Layer 1: pre-accumulated board sum + 0..5 state flags + precomputed FiLM1
+      for (hi = 0; hi < hidden; hi += 1) {
+        sum = acc[accOffset + hi];
+        for (j = 0; j < extraCount; j += 1) {
+          sum += fc1Col[activeBuf[j] * hidden + hi];
+        }
+        h1Buf[hi] = Math.tanh(sum * g1Table[mBase + hi] + b1Table[mBase + hi]);
+      }
+
+      // Layer 2: residual FiLM2 + linear output
+      var out = outB;
+      for (hi = 0; hi < hidden; hi += 1) {
+        sum = fc2B[hi];
+        rowBase = hi * hidden;
+        for (j = 0; j < hidden; j += 1) {
+          sum += fc2W[rowBase + j] * h1Buf[j];
+        }
+        var h2 = Math.tanh(sum * g2Table[mBase + hi] + b2Table[mBase + hi]) + h1Buf[hi];
+        out += outW[hi] * h2;
+      }
+
+      return atanh(clampPrediction(out)) * scoreScale;
+    }
+
+    function evaluateFastFilm(fb) {
       var n = fast.encodeActiveCanonicalIndices(fb, activeBuf);
       // Only take board indices (< 837); rules are applied via precomputed FiLM table
       var boardN = n;
@@ -292,7 +348,102 @@
       }
 
       return atanh(clampPrediction(out)) * scoreScale;
+    }
+
+    // Attach incremental dual-perspective NNUE accumulator helper for FastSearcher
+    evaluateFastFilm.createAccumulator = function createAccumulator() {
+      var STACK_CAP = MAX_SEARCH_PLY + MAX_Q_DEPTH + 8;
+      var accW = new Float64Array(STACK_CAP * hidden);
+      var accB = new Float64Array(STACK_CAP * hidden);
+      var sp = 0;
+
+      function addPiece(dstW, dstB, off, p, sq, sign) {
+        var idxW = ((p - 1) << 6) | sq;
+        var idxB = ((p > 6 ? p - 7 : p + 5) << 6) | (63 - sq);
+        var baseW = idxW * hidden;
+        var baseB = idxB * hidden;
+        if (sign > 0) {
+          for (var k = 0; k < hidden; k += 1) {
+            dstW[off + k] += fc1Col[baseW + k];
+            dstB[off + k] += fc1Col[baseB + k];
+          }
+        } else {
+          for (var k2 = 0; k2 < hidden; k2 += 1) {
+            dstW[off + k2] -= fc1Col[baseW + k2];
+            dstB[off + k2] -= fc1Col[baseB + k2];
+          }
+        }
+      }
+
+      return {
+        reset: function reset(fb) {
+          sp = 0;
+          var base768 = 768 * hidden;
+          for (var k = 0; k < hidden; k += 1) {
+            var initVal = fc1B[k] + fc1Col[base768 + k];
+            accW[k] = initVal;
+            accB[k] = initVal;
+          }
+          var board = fb.board;
+          for (var sq = 0; sq < 64; sq += 1) {
+            var p = board[sq];
+            if (p !== 0) addPiece(accW, accB, 0, p, sq, 1);
+          }
+        },
+        pushMove: function pushMove(fb, move) {
+          var prevOff = sp * hidden;
+          sp += 1;
+          var nextOff = sp * hidden;
+          for (var k = 0; k < hidden; k += 1) {
+            accW[nextOff + k] = accW[prevOff + k];
+            accB[nextOff + k] = accB[prevOff + k];
+          }
+
+          var from = move & 63;
+          var to = (move >>> 6) & 63;
+          var promo = (move >>> 12) & 7;
+          var moved = (move >>> 20) & 15;
+          var isCastle = (move & fast.FLAG_CASTLE) !== 0;
+          var prevSp = fb.sp - 1;
+          var capPiece = fb.uCaptured[prevSp];
+          var capSq = fb.uCapSq[prevSp];
+
+          // 1. Remove moving piece from source
+          addPiece(accW, accB, nextOff, moved, from, -1);
+
+          // 2. Remove captured piece (normal, friendly fire, or en passant)
+          if (capPiece !== 0) {
+            addPiece(accW, accB, nextOff, capPiece, capSq, -1);
+          }
+
+          // 3. Place destination piece(s)
+          if (isCastle) {
+            var rookFrom, rookTo, rookPiece;
+            if (to === 62) { rookFrom = 63; rookTo = 61; rookPiece = fast.WR; }
+            else if (to === 58) { rookFrom = 56; rookTo = 59; rookPiece = fast.WR; }
+            else if (to === 6) { rookFrom = 7; rookTo = 5; rookPiece = fast.BR; }
+            else { rookFrom = 0; rookTo = 3; rookPiece = fast.BR; }
+            addPiece(accW, accB, nextOff, rookPiece, rookFrom, -1);
+            addPiece(accW, accB, nextOff, rookPiece, rookTo, 1);
+            addPiece(accW, accB, nextOff, moved, to, 1);
+          } else if ((fb.rules & fast.RULE_KAMIKAZE) !== 0 && capPiece !== 0) {
+            // Kamikaze capture: both pieces vanished! Nothing placed on `to`.
+          } else {
+            var placed = promo !== 0 ? ((moved > 6 ? 6 : 0) + promo) : moved;
+            addPiece(accW, accB, nextOff, placed, to, 1);
+          }
+        },
+        popMove: function popMove() {
+          sp -= 1;
+        },
+        evaluate: function evaluate(fb) {
+          var off = sp * hidden;
+          return evalFromAcc(fb.turn === fast.WHITE ? accW : accB, off, fb);
+        }
+      };
     };
+
+    return evaluateFastFilm;
   }
 
   function TranspositionTable() {
@@ -373,6 +524,7 @@
     this.timedOut = false;
     this.pieceVals = null;
     this.leafEval = null;
+    this.nnueAcc = null;
     this.blendWeight = 0;
     this.bareKingsDraw = true;
     this.useQuiescence = true;
@@ -409,7 +561,7 @@
     if (!this.leafEval || this.blendWeight <= 0) {
       return staticScore;
     }
-    var nnScore = this.leafEval(this.fb);
+    var nnScore = this.nnueAcc ? this.nnueAcc.evaluate(this.fb) : this.leafEval(this.fb);
     if (!Number.isFinite(nnScore)) return staticScore;
     if (nnScore > WIN_SCORE / 2) nnScore = WIN_SCORE / 2;
     else if (nnScore < -WIN_SCORE / 2) nnScore = -WIN_SCORE / 2;
@@ -528,8 +680,10 @@
         continue;
       }
       legalCount += 1;
+      if (this.nnueAcc) this.nnueAcc.pushMove(fb, m);
 
       var score = -this.qsearch(-beta, -alpha, ply + 1, qdepth - 1);
+      if (this.nnueAcc) this.nnueAcc.popMove();
       fb.unmakeMove(m);
 
       if (this.timedOut) return 0;
@@ -619,6 +773,7 @@
         continue;
       }
       legalCount += 1;
+      if (this.nnueAcc) this.nnueAcc.pushMove(fb, m);
 
       var score;
       if (legalCount === 1) {
@@ -631,6 +786,7 @@
         }
       }
 
+      if (this.nnueAcc) this.nnueAcc.popMove();
       fb.unmakeMove(m);
 
       if (this.timedOut) {
@@ -754,6 +910,12 @@
       : (config.valueModel ? createFastValueEvaluator(config.valueModel, config) : null);
     var blend = Number(config.modelBlendWeight);
     this.blendWeight = Number.isFinite(blend) ? Math.max(0, Math.min(1, blend)) : (this.leafEval ? 0.1 : 0);
+    if (this.leafEval && this.blendWeight > 0 && typeof this.leafEval.createAccumulator === "function") {
+      this.nnueAcc = this.leafEval.createAccumulator();
+      this.nnueAcc.reset(fb);
+    } else {
+      this.nnueAcc = null;
+    }
 
     // Seed repetition history
     this.repLen = 0;
@@ -836,6 +998,7 @@
       for (var i = 0; i < rootEnd; i += 1) {
         var m = this.pickMove(i, rootEnd);
         fb.makeMove(m);
+        if (this.nnueAcc) this.nnueAcc.pushMove(fb, m);
 
         var score;
         if (i === 0) {
@@ -847,6 +1010,7 @@
           }
         }
 
+        if (this.nnueAcc) this.nnueAcc.popMove();
         fb.unmakeMove(m);
 
         if (this.timedOut) break;

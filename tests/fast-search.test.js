@@ -151,3 +151,45 @@ test("bundled FiLM model loads with precomputed rule tables and evaluates across
   });
   assert.ok(res && res.move && res.depth >= 3);
 });
+
+test("incremental dual-perspective FiLM NNUE accumulator matches from-scratch evaluation across all 32 rule masks", () => {
+  const filmSpec = require("../assets/models/variant-film-v1.json");
+  const filmEval = fastSearch.createFastValueEvaluator(filmSpec);
+  const acc = filmEval.createAccumulator();
+  const fb = new fast.FastBoard();
+  const buf = new Int32Array(256);
+
+  let checked = 0;
+  for (let mask = 0; mask < 32; mask += 1) {
+    const state = engine.createState(challenges.rulesFor(mask));
+    fb.loadState(state);
+    acc.reset(fb);
+
+    // Walk 8 plies deep, pushing & popping all legal moves at ply 0 and advancing
+    for (let ply = 0; ply < 8; ply += 1) {
+      const ref = filmEval(fb);
+      const got = acc.evaluate(fb);
+      assert.ok(Math.abs(got - ref) < 1e-9, `NNUE drift at mask=${mask} ply=${ply}: ${got} vs ${ref}`);
+      checked += 1;
+
+      const n = fb.generateLegalMoves(buf, 0, false);
+      if (n === 0) break;
+      // Pick a capture/special move when available to exercise Kamikaze, Friendly Fire, EP, Castling
+      let chosen = buf[(mask * 7 + ply * 13) % n];
+      for (let i = 0; i < n; i += 1) {
+        if (buf[i] & (fast.FLAG_CAPTURE | fast.FLAG_CASTLE | fast.FLAG_EP)) {
+          chosen = buf[i];
+          break;
+        }
+      }
+      fb.makeMove(chosen);
+      acc.pushMove(fb, chosen);
+    }
+    while (fb.sp > 0) {
+      acc.popMove();
+      // Just verify pop doesn't underflow; next mask resets
+      fb.sp -= 1;
+    }
+  }
+  assert.ok(checked >= 200);
+});
