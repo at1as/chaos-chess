@@ -126,3 +126,28 @@ test("FastSearcher reaches depth >= 4 within 250ms across variants", () => {
     assert.ok(result.nps > 10000, `Expected NPS > 10,000 at mask=${mask}, got ${result.nps}`);
   }
 });
+
+test("bundled FiLM model loads with precomputed rule tables and evaluates across all 32 rule masks", () => {
+  const filmSpec = require("../assets/models/variant-film-v1.json");
+  const filmEval = fastSearch.createFastValueEvaluator(filmSpec);
+  assert.equal(typeof filmEval, "function");
+
+  const fb = new fast.FastBoard();
+  const scores = new Set();
+  for (let mask = 0; mask < 32; mask += 1) {
+    const state = engine.createState(challenges.rulesFor(mask));
+    fb.loadState(state);
+    const s = filmEval(fb);
+    assert.ok(Number.isFinite(s), `Non-finite FiLM score at mask=${mask}`);
+    scores.add(s.toFixed(6));
+  }
+  assert.ok(scores.size > 1, "FiLM evaluator should vary scores across different rule masks");
+
+  const searcher = new fastSearch.FastSearcher();
+  const res = searcher.search(engine.createState(challenges.rulesFor(3)), {
+    moveTime: 200,
+    fastLeafEvaluator: filmEval,
+    modelBlendWeight: 0.15
+  });
+  assert.ok(res && res.move && res.depth >= 3);
+});

@@ -128,14 +128,20 @@
     return score;
   }
 
-  // Fast sparse MLP value evaluator directly on FastBoard (zero allocations!)
+  // Fast sparse MLP or Rule-Conditioned FiLM Residual evaluator directly on FastBoard (zero allocations!)
   function createFastValueEvaluator(modelSpec, options) {
     var model = modelSpec && modelSpec.model ? modelSpec.model : modelSpec;
-    if (!model || model.modelType !== "mlp" || !model.hiddenWeights) {
-      return null;
-    }
+    if (!model) return null;
     var config = options || {};
     var scoreScale = Number(config.scoreScale) || DEFAULT_MODEL_SEARCH_SCALE;
+
+    if (model.modelType === "film-res-v1") {
+      return createFastFilmEvaluator(model, scoreScale);
+    }
+
+    if (model.modelType !== "mlp" || !model.hiddenWeights) {
+      return null;
+    }
     var hidden = model.hiddenWeights.length;
     var width = model.hiddenWeights[0] ? model.hiddenWeights[0].length : 0;
     if (width !== 842 || hidden === 0) {
@@ -173,6 +179,116 @@
           sum += flatWeights[rowBase + activeBuf[j]];
         }
         out += outWeights[hi] * Math.tanh(sum);
+      }
+
+      return atanh(clampPrediction(out)) * scoreScale;
+    };
+  }
+
+  function createFastFilmEvaluator(model, scoreScale) {
+    var boardWidth = model.boardInputs || 837;
+    var hidden = model.hiddenSize || model.fc1Weights.length;
+    var ruleHidden = model.ruleHiddenSize || model.ruleFc1Weights.length;
+
+    var fc1W = new Float64Array(hidden * boardWidth);
+    var fc1B = new Float64Array(hidden);
+    var fc2W = new Float64Array(hidden * hidden);
+    var fc2B = new Float64Array(hidden);
+    var outW = new Float64Array(hidden);
+    var outB = Number(model.outputBias) || 0;
+    var h, i;
+
+    for (h = 0; h < hidden; h += 1) {
+      fc1B[h] = Number(model.fc1Biases[h]) || 0;
+      fc2B[h] = Number(model.fc2Biases[h]) || 0;
+      outW[h] = Number(model.outputWeights[h]) || 0;
+      var r1 = model.fc1Weights[h];
+      var b1 = h * boardWidth;
+      for (i = 0; i < boardWidth; i += 1) fc1W[b1 + i] = Number(r1[i]);
+      var r2 = model.fc2Weights[h];
+      var b2 = h * hidden;
+      for (i = 0; i < hidden; i += 1) fc2W[b2 + i] = Number(r2[i]);
+    }
+
+    // Precompute FiLM (gamma1, beta1, gamma2, beta2) for all 32 rule masks at load time!
+    // Zero rule-hypernetwork overhead per search node.
+    var g1Table = new Float64Array(32 * hidden);
+    var b1Table = new Float64Array(32 * hidden);
+    var g2Table = new Float64Array(32 * hidden);
+    var b2Table = new Float64Array(32 * hidden);
+    var rhBuf = new Float64Array(ruleHidden);
+
+    for (var mask = 0; mask < 32; mask += 1) {
+      var rf = [
+        (mask & 1) ? 1 : 0,
+        (mask & 2) ? 1 : 0,
+        (mask & 4) ? 1 : 0,
+        (mask & 8) ? 1 : 0,
+        (mask & 16) ? 1 : 0
+      ];
+      for (var rh = 0; rh < ruleHidden; rh += 1) {
+        var rSum = Number(model.ruleFc1Biases[rh]) || 0;
+        var rRow = model.ruleFc1Weights[rh];
+        for (i = 0; i < 5; i += 1) rSum += Number(rRow[i]) * rf[i];
+        rhBuf[rh] = Math.tanh(rSum);
+      }
+      var mBase = mask * hidden;
+      for (h = 0; h < hidden; h += 1) {
+        var sG1 = Number(model.ruleFc2Biases[h]) || 0;
+        var sB1 = Number(model.ruleFc2Biases[hidden + h]) || 0;
+        var sG2 = Number(model.ruleFc2Biases[2 * hidden + h]) || 0;
+        var sB2 = Number(model.ruleFc2Biases[3 * hidden + h]) || 0;
+        var wG1 = model.ruleFc2Weights[h];
+        var wB1 = model.ruleFc2Weights[hidden + h];
+        var wG2 = model.ruleFc2Weights[2 * hidden + h];
+        var wB2 = model.ruleFc2Weights[3 * hidden + h];
+        for (rh = 0; rh < ruleHidden; rh += 1) {
+          var rv = rhBuf[rh];
+          sG1 += Number(wG1[rh]) * rv;
+          sB1 += Number(wB1[rh]) * rv;
+          sG2 += Number(wG2[rh]) * rv;
+          sB2 += Number(wB2[rh]) * rv;
+        }
+        g1Table[mBase + h] = 1.0 + 0.25 * Math.tanh(sG1);
+        b1Table[mBase + h] = 0.25 * Math.tanh(sB1);
+        g2Table[mBase + h] = 1.0 + 0.25 * Math.tanh(sG2);
+        b2Table[mBase + h] = 0.25 * Math.tanh(sB2);
+      }
+    }
+
+    var activeBuf = new Int32Array(80);
+    var h1Buf = new Float64Array(hidden);
+
+    return function evaluateFastFilm(fb) {
+      var n = fast.encodeActiveCanonicalIndices(fb, activeBuf);
+      // Only take board indices (< 837); rules are applied via precomputed FiLM table
+      var boardN = n;
+      while (boardN > 0 && activeBuf[boardN - 1] >= boardWidth) {
+        boardN -= 1;
+      }
+      var mBase = (fb.rules & 31) * hidden;
+      var hi, j, sum, rowBase;
+
+      // Layer 1: sparse board sum + FiLM1
+      for (hi = 0; hi < hidden; hi += 1) {
+        sum = fc1B[hi];
+        rowBase = hi * boardWidth;
+        for (j = 0; j < boardN; j += 1) {
+          sum += fc1W[rowBase + activeBuf[j]];
+        }
+        h1Buf[hi] = Math.tanh(sum * g1Table[mBase + hi] + b1Table[mBase + hi]);
+      }
+
+      // Layer 2: residual FiLM2 + linear output
+      var out = outB;
+      for (hi = 0; hi < hidden; hi += 1) {
+        sum = fc2B[hi];
+        rowBase = hi * hidden;
+        for (j = 0; j < hidden; j += 1) {
+          sum += fc2W[rowBase + j] * h1Buf[j];
+        }
+        var h2 = Math.tanh(sum * g2Table[mBase + hi] + b2Table[mBase + hi]) + h1Buf[hi];
+        out += outW[hi] * h2;
       }
 
       return atanh(clampPrediction(out)) * scoreScale;
