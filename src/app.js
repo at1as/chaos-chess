@@ -105,6 +105,7 @@
     if (setup) updateDraft();
     else if (daily) renderPuzzle();
     else renderGame();
+    $("captured").hidden = setup || daily;
     if (changed && main.getBoundingClientRect().top < 0) window.scrollTo(0, 0);
   }
 
@@ -124,6 +125,7 @@
     if (game.history.length) game.undo();
     const uci = reveal ? answer : chess.moveToUci(move);
     const result = links.playMove(game, uci);
+    window.ChaosSound?.playMove(result.move, game.state.rules, result.analysis);
     if (!stats.solved && !stats.revealed) {
       if (reveal) stats.revealed = true;
       else {
@@ -280,7 +282,18 @@
         match.fallback = true;
       }
       const {from,to,promotion} = result.move;
-      if (!match.game.move(from.x,from.y,to.x,to.y,promotion).ok) throw new Error("Illegal reply");
+      const moveRes = match.game.move(from.x,from.y,to.x,to.y,promotion);
+      if (!moveRes.ok) throw new Error("Illegal reply");
+      match.telemetry = {
+        depth: result.depth,
+        nodes: result.nodes,
+        nps: result.nps,
+        score: result.score,
+        pv: result.pv || [],
+        modelType: result.modelType,
+        turn: moveRes.move.piece.color
+      };
+      window.ChaosSound?.playMove(moveRes.move, match.game.state.rules, moveRes.analysis);
     } catch {
       match.busy = false;
       match.failure = true;
@@ -299,6 +312,7 @@
     }
     const result = match.game.move(move.from.x,move.from.y,move.to.x,move.to.y,promotion);
     if (!result.ok) return;
+    window.ChaosSound?.playMove(result.move, match.game.state.rules, result.analysis);
     render();
     computerTurn();
   }
@@ -347,6 +361,122 @@
       $("forward").disabled = count === moves.length;
     }
     ChessBoard.update({game, flipped, locked:!!moves || finished || computerToMove(), onMove:humanMove});
+    renderCaptured(game);
+    renderAiMind(game, finished);
+  }
+
+  function formatEval(score, sideToMove) {
+    if (!Number.isFinite(score)) return "—";
+    const whiteScore = sideToMove === "w" ? score : -score;
+    if (Math.abs(whiteScore) >= 900000) {
+      const plies = Math.max(1, 1000000 - Math.abs(whiteScore));
+      const moves = Math.ceil(plies / 2);
+      return (whiteScore > 0 ? "+M" : "-M") + moves;
+    }
+    const pawns = whiteScore / 100;
+    return (pawns > 0 ? "+" : "") + pawns.toFixed(1);
+  }
+
+  function renderCaptured(game) {
+    const startCounts = {w: {q: 1, r: 2, b: 2, n: 2, p: 8}, b: {q: 1, r: 2, b: 2, n: 2, p: 8}};
+    const values = {q: 9, r: 5, b: 3, n: 3, p: 1};
+    const glyphs = {
+      w: {q: "♕", r: "♖", b: "♗", n: "♘", p: "♙"},
+      b: {q: "♛", r: "♜", b: "♝", n: "♞", p: "♟"}
+    };
+    const cur = {w: {q: 0, r: 0, b: 0, n: 0, p: 0}, b: {q: 0, r: 0, b: 0, n: 0, p: 0}};
+    let wMat = 0, bMat = 0;
+    for (const p of game.state.board) {
+      if (!p || p.type === "k") continue;
+      cur[p.color][p.type]++;
+      if (p.color === "w") wMat += values[p.type];
+      else bMat += values[p.type];
+    }
+    const makeGroup = (lostColor, diff) => {
+      const div = document.createElement("div");
+      div.className = "cap-group";
+      for (const t of ["q", "r", "b", "n", "p"]) {
+        const lost = Math.max(0, startCounts[lostColor][t] - cur[lostColor][t]);
+        for (let i = 0; i < lost; i++) {
+          const span = document.createElement("span");
+          span.className = "cap-piece " + lostColor;
+          span.textContent = glyphs[lostColor][t];
+          div.append(span);
+        }
+      }
+      if (diff > 0) {
+        const badge = document.createElement("span");
+        badge.className = "cap-diff";
+        badge.textContent = "+" + diff;
+        div.append(badge);
+      }
+      return div;
+    };
+    const container = $("captured");
+    const wDiff = wMat - bMat;
+    // Left: Black pieces off the board (White's advantage); Right: White pieces off the board (Black's advantage)
+    container.replaceChildren(makeGroup("b", wDiff), makeGroup("w", -wDiff));
+    container.hidden = mode !== "play" && mode !== "replay";
+  }
+
+  function renderAiMind(game, finished) {
+    const panel = $("ai-mind");
+    const show = mode === "play" && match.backend !== "classic-stockfish";
+    panel.hidden = !show;
+    if (!show) return;
+
+    const t = match.telemetry;
+    if (t && Number.isFinite(t.score)) {
+      const whiteScore = t.turn === "w" ? t.score : -t.score;
+      const pct = Math.max(4, Math.min(96, 50 + Math.tanh(whiteScore / 500) * 46));
+      $("eval-fill").style.width = pct.toFixed(1) + "%";
+      $("eval-score").textContent = formatEval(t.score, t.turn);
+      const npsText = t.nps ? (t.nps >= 1000000 ? (t.nps / 1000000).toFixed(2) + "M" : Math.round(t.nps / 1000) + "k") + " nps" : "";
+      const modelTag = t.modelType === "film-res-v1" ? "FiLM NN" : t.modelType ? "MLP NN" : "Search";
+      const pvText = t.pv && t.pv.length ? " · PV: " + t.pv.slice(0, 4).join(" ") : "";
+      $("ai-telemetry").textContent = "Depth " + t.depth + (npsText ? " · " + npsText : "") + " · " + modelTag + pvText;
+    } else {
+      $("eval-fill").style.width = "50%";
+      $("eval-score").textContent = "0.0";
+      $("ai-telemetry").textContent = "Make a move or click a rule below to test a live counterfactual.";
+    }
+
+    const cfButtons = $("cf-buttons");
+    cfButtons.replaceChildren();
+    $("cf-section").hidden = finished;
+    if (finished) return;
+
+    for (const key of links.keys) {
+      const active = Boolean(game.state.rules[key]);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = (active ? "Without " : "With ") + names[key][0];
+      btn.onclick = async () => {
+        for (const other of cfButtons.children) other.setAttribute("aria-pressed", other === btn);
+        $("cf-result").textContent = "Running counterfactual search…";
+        try {
+          const altRules = {...game.state.rules, [key]: !active};
+          const res = await Opponent.counterfactual(game.state, altRules, match.backend, 220);
+          if (!res.current || !res.alt) {
+            $("cf-result").textContent = "No legal moves to compare.";
+            return;
+          }
+          const turn = game.state.turn;
+          const curStr = res.current.uci + " (" + formatEval(res.current.score, turn) + ", d" + res.current.depth + ")";
+          const altStr = res.alt.uci + " (" + formatEval(res.alt.score, turn) + ", d" + res.alt.depth + ")";
+          const changed = res.current.uci !== res.alt.uci ? "Move changes! " : "Same top move. ";
+          let nnNote = "";
+          if (res.nnCurrent !== null && res.nnAlt !== null) {
+            const delta = ((turn === "w" ? 1 : -1) * (res.nnAlt - res.nnCurrent)) / 100;
+            nnNote = " FiLM NN shift: " + (delta >= 0 ? "+" : "") + delta.toFixed(2) + ".";
+          }
+          $("cf-result").textContent = changed + "Now: " + curStr + " → " + btn.textContent + ": " + altStr + "." + nnNote;
+        } catch {
+          $("cf-result").textContent = "Counterfactual search unavailable.";
+        }
+      };
+      cfButtons.append(btn);
+    }
   }
 
   function seek(position) {
@@ -382,8 +512,11 @@
 
   function checkRules(rules) {
     for (const key of links.keys) $(key).checked = !!rules[key];
-    $("classic").setAttribute("aria-pressed", chess.isClassicRules(rules));
-    $("all-rules").setAttribute("aria-pressed", links.keys.every(key => rules[key]));
+    const mask = links.maskFor(rules);
+    $("classic").setAttribute("aria-pressed", mask === 0);
+    $("scorched-earth").setAttribute("aria-pressed", mask === 3);
+    $("cylinder-blitz").setAttribute("aria-pressed", mask === 20);
+    $("all-rules").setAttribute("aria-pressed", mask === 31);
   }
 
   // Demonstrate the last rule switched on, using the actual combination selected.
@@ -521,7 +654,19 @@
   };
   $("random").onclick = () => openSettings(links.randomRules(draftRules()));
   $("classic").onclick = () => openSettings(chess.DEFAULT_RULES);
+  $("scorched-earth").onclick = () => openSettings(links.rulesFor(3));
+  $("cylinder-blitz").onclick = () => openSettings(links.rulesFor(20));
   $("all-rules").onclick = () => openSettings(links.rulesFor(31));
+  if ($("mute") && window.ChaosSound) {
+    const syncMute = () => {
+      const m = window.ChaosSound.isMuted();
+      $("mute").textContent = m ? "🔇" : "🔊";
+      $("mute").setAttribute("aria-pressed", m);
+      $("mute").setAttribute("aria-label", m ? "Sound off" : "Sound on");
+    };
+    syncMute();
+    $("mute").onclick = () => { window.ChaosSound.toggleMute(); syncMute(); };
+  }
   $("cancel-setup").onclick = () => {
     savedSetup = null;
     enterGame();

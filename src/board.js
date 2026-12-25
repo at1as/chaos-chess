@@ -58,17 +58,29 @@
       cell.dataset.file = order >= 56 ? key[0] : "";
       const classes = ["square", (x + y) % 2 ? "dark" : "light"];
       if (key === selected) classes.push("selected");
-      if (target) classes.push(target.capture ? "capture" : "legal");
+      if (target) {
+        if (target.isFriendlyCapture) classes.push("friendly-capture");
+        else classes.push(target.capture ? "capture" : "legal");
+        if (target.crossesWrap) classes.push("wrap-target");
+      }
       if (key === uci.slice(0, 2) || key === uci.slice(2, 4)) classes.push("last");
       if (key === highlight) classes.push("hinted");
       if (piece?.type === "k" && piece.color === game.state.turn && game.analysis.inCheck) classes.push("check");
       cell.className = classes.join(" ");
       const name = piece ? (piece.color === "w" ? "white " : "black ") + chess.PIECE_NAMES[piece.type] : "empty";
-      const action = target ? (target.capture ? ", capture" : ", legal move") : "";
+      const action = target ? (target.isFriendlyCapture ? ", friendly capture" : target.capture ? ", capture" : ", legal move") : "";
       cell.setAttribute("aria-label", key + ", " + name + action + (key === highlight ? ", hint" : ""));
       cell.setAttribute("aria-pressed", key === selected);
       cell.disabled = locked;
     }
+  }
+
+  function triggerKamikazeBoom(cell) {
+    const ring = document.createElement("span");
+    ring.className = "kamikaze-boom";
+    ring.setAttribute("aria-hidden", "true");
+    cell.append(ring);
+    setTimeout(() => ring.remove(), 420);
   }
 
   function update(next) {
@@ -76,17 +88,31 @@
     drag = null;
     options = next;
     paint();
-    const {game,flipped} = next;
+    const {game, flipped} = next;
     const uci = game.uciHistory.at(-1);
+    const lastNotation = game.moveHistory.at(-1) || "";
     if (uci && previous?.game === game && game.history.length === previous.length + 1 &&
         !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const from = cells.get(uci.slice(0,2)).getBoundingClientRect();
-      const to = cells.get(uci.slice(2,4));
-      const end = to.getBoundingClientRect();
-      to.firstElementChild?.animate?.([
-        { transform: "translate(" + (from.x - end.x) + "px," + (from.y - end.y) + "px)" },
-        { transform: "translate(0,0)" }
-      ], { duration: 150, easing: "ease-out" });
+      const fromCell = cells.get(uci.slice(0, 2));
+      const toCell = cells.get(uci.slice(2, 4));
+      const from = fromCell.getBoundingClientRect();
+      const end = toCell.getBoundingClientRect();
+
+      if (lastNotation.includes("boom")) {
+        triggerKamikazeBoom(toCell);
+      } else if (lastNotation.includes("wrap") && toCell.firstElementChild?.animate) {
+        // Animate emerging from the near edge across the cylindrical seam
+        const edgeDir = end.x > from.x ? 1 : -1;
+        toCell.firstElementChild.animate([
+          { transform: "translate(" + (edgeDir * end.width * 1.15) + "px," + (from.y - end.y) * 0.5 + "px) scale(0.85)", opacity: 0.35 },
+          { transform: "translate(0,0) scale(1)", opacity: 1 }
+        ], { duration: 190, easing: "ease-out" });
+      } else {
+        toCell.firstElementChild?.animate?.([
+          { transform: "translate(" + (from.x - end.x) + "px," + (from.y - end.y) + "px)" },
+          { transform: "translate(0,0)" }
+        ], { duration: 150, easing: "ease-out" });
+      }
     }
     if (!previous || previous.game !== game || previous.flipped !== flipped) {
       focusCell(cells.get(flipped ? "e7" : "e2"));

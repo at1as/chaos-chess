@@ -29,7 +29,10 @@
       <button id="play" aria-pressed="true">Play a game</button>
       <button id="daily">Daily puzzle</button>
     </nav>
-    <button id="help" aria-label="How to play"><svg><use href="./assets/icons.svg#help"/></svg><span>How to play</span></button>
+    <div class="header-actions">
+      <button id="mute" type="button" aria-label="Sound on" aria-pressed="false" title="Toggle sound">🔊</button>
+      <button id="help" aria-label="How to play"><svg><use href="./assets/icons.svg#help"/></svg><span>How to play</span></button>
+    </div>
   </header>
   <main data-mode="setup">
     <aside id="picker" aria-labelledby="variant-title">
@@ -41,6 +44,8 @@
       <div id="variants"></div>
       <div class="row" id="presets">
         <button id="classic">Classic chess</button>
+        <button id="scorched-earth" type="button">Scorched earth</button>
+        <button id="cylinder-blitz" type="button">Cylinder blitz</button>
         <button id="all-rules">All five</button>
       </div>
     </aside>
@@ -102,6 +107,7 @@
       <div class="board-frame">
         <div id="board" role="group" aria-label="Chess board"></div>
       </div>
+      <div id="captured" hidden aria-label="Captured pieces"></div>
       <div id="opening">
         <p id="opening-count" aria-live="polite"></p>
         <button id="continue-example" type="button" hidden>Play from here <svg><use href="./assets/icons.svg#go"/></svg></button>
@@ -129,6 +135,19 @@
         <button id="forward" aria-label="Next move"><svg><use href="./assets/icons.svg#next"/></svg></button>
       </div>
       <div id="game-options" hidden>
+        <details id="ai-mind" hidden>
+          <summary>AI Mind · Rule counterfactuals</summary>
+          <div class="ai-eval-row">
+            <div class="eval-track" aria-hidden="true"><div id="eval-fill"></div></div>
+            <span id="eval-score">0.0</span>
+          </div>
+          <p class="note" id="ai-telemetry"></p>
+          <div id="cf-section">
+            <p class="cf-label">What if you toggled a rule right now?</p>
+            <div id="cf-buttons"></div>
+            <p class="note" id="cf-result" aria-live="polite"></p>
+          </div>
+        </details>
         <details>
           <summary>Move history</summary>
           <ol id="move-log"></ol>
@@ -195,6 +214,7 @@
   <script src="./src/challenges.js"></script>
   <script src="./src/opponent.js"></script>
   <script src="./src/board.js"></script>
+  <script src="./src/sound.js"></script>
   <script src="./src/app.js"></script>
 </body>
 </html>
