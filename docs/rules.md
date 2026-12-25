@@ -30,4 +30,4 @@ En passant still works. With two-way pawns enabled, White could retreat from e5 
 
 ## Ending a game
 
-Checkmate wins and stalemate is a draw. The game doesn’t adjudicate repetition, insufficient material or the fifty-move rule.
+Checkmate wins. Stalemate, threefold repetition, and bare kings (only the two kings remaining) are draws. The game doesn’t adjudicate the fifty-move rule or other insufficient-material endgames, since variant rules can change what can force mate.

@@ -243,8 +243,28 @@
     computerTurn();
   }
 
+  function drawState(game) {
+    if (game.analysis.status !== "active") return null;
+    if (window.ChessPlusComputer?.bareKings(game.state)) {
+      return {title: "Draw", detail: "Only the two kings remain."};
+    }
+    if (window.ChessPlusComputer?.repetitionKey && game.history.length >= 4) {
+      const currentKey = ChessPlusComputer.repetitionKey(game.state, game.analysis);
+      let count = 1;
+      for (const entry of game.history) {
+        if (ChessPlusComputer.repetitionKey(entry.state) === currentKey) {
+          count++;
+          if (count >= 3) {
+            return {title: "Draw", detail: "Threefold repetition."};
+          }
+        }
+      }
+    }
+    return null;
+  }
+
   function computerToMove() {
-    return match.computer && !match.moves && match.game.analysis.status === "active" && match.game.state.turn !== match.side;
+    return match.computer && !match.moves && match.game.analysis.status === "active" && !drawState(match.game) && match.game.state.turn !== match.side;
   }
 
   async function computerTurn() {
@@ -289,7 +309,8 @@
     const {status:state, winner, inCheck} = game.analysis;
     const count = game.history.length;
     const last = game.moveHistory.at(-1);
-    const finished = state !== "active";
+    const draw = drawState(game);
+    const finished = state !== "active" || Boolean(draw);
     if (!moves && !computerToMove() && count <= 512) {
       setLocation("play", links.encodeGame(game));
     }
@@ -299,6 +320,7 @@
     $("recovery").hidden = !failure;
     $("undo-button").disabled = count === 0 || (computer && side === "b" && count === 1);
     if (failure) status("The computer couldn’t move", "Try again or finish the game with a friend.");
+    else if (draw) status(draw.title, draw.detail, "success");
     else if (finished) status(winner ? color(winner) + " wins" : "Stalemate", winner ? "Checkmate. " + last : "No legal moves left.", "success");
     else {
       const title = match.busy ? color(turn) + " is thinking…" : color(turn) + " to move" + (inCheck ? " · Check" : "");
@@ -430,7 +452,7 @@
     if ($("engine").selectedOptions[0]?.disabled) $("engine").value = "auto";
     $("engine").options[0].textContent = "Auto · " + engineName[defaultEngine(rules)];
     $("time").disabled = $("engine").value === "prototype-heuristic";
-    $("apply").hidden = !match || !!match.moves || match.game.analysis.status !== "active" ||
+    $("apply").hidden = !match || !!match.moves || match.game.analysis.status !== "active" || Boolean(drawState(match.game)) ||
       !match.game.history.length || links.maskFor(match.game.state.rules) !== links.maskFor(rules);
     $("cancel-setup").hidden = !match;
     $("cancel-setup").textContent = match?.moves ? "Back to replay" : "Back to game";
@@ -583,7 +605,7 @@
     }
     const encoded = links.encodeGame(game);
     const choices = [];
-    if (game.analysis.status === "active") choices.push({name:"Challenge",description:"Your friend plays " + color(game.state.turn) + " against the computer from this position.",url:url("play",encoded)});
+    if (game.analysis.status === "active" && !drawState(game)) choices.push({name:"Challenge",description:"Your friend plays " + color(game.state.turn) + " against the computer from this position.",url:url("play",encoded)});
     if (game.history.length) choices.push({name:"Replay",description:"Step through the game from the first move.",url:url("replay",encoded)});
     share("Share game",choices);
   };

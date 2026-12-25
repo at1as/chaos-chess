@@ -16,7 +16,7 @@
     classic.reset();
   }
 
-  function variant(state, engine, moveTime) {
+  function variant(state, engine, moveTime, historyStates) {
     return new Promise((resolve, reject) => {
       if (!worker) worker = new Worker("./src/variant-worker.js");
       cancel = () => resolve(null);
@@ -26,16 +26,17 @@
         if (data.error) reject(new Error(data.error));
         else resolve(data);
       };
-      worker.postMessage({state, engine, moveTime});
+      worker.postMessage({state, engine, moveTime, historyStates});
     });
   }
 
   async function request(game, engine, moveTime) {
     const token = generation;
     try {
+      const historyStates = game.history.map(entry => entry.state);
       const result = engine === "classic-stockfish"
         ? {move: await stockfish.requestMove(game, {moveTime})}
-        : await variant(game.state, engine, moveTime);
+        : await variant(game.state, engine, moveTime, historyStates);
       if (token !== generation) return null;
       if (!result?.move) throw new Error("No move returned.");
       return result;
