@@ -357,6 +357,16 @@ main[data-mode=play] #feedback { margin:20px 0; padding-top:20px }
 .cap-diff { font-weight:700; color:var(--rust); margin-left:4px; font-variant-numeric:tabular-nums }
 #presets { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:10px }
 #presets button { padding:6px 8px; font-size:.82rem; min-height:36px }
+@media(max-width:850px){
+  .header-actions { grid-column:2; grid-row:1; justify-self:end; gap:4px }
+  #mute { min-width:34px; min-height:34px; padding:2px 6px; font-size:.92rem }
+  #presets { grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; margin-top:8px }
+  #presets button { padding:4px 3px; font-size:.74rem; min-height:36px }
+}
+@media(max-width:420px){
+  #presets { grid-template-columns:1fr 1fr }
+  #scorched-earth, #cylinder-blitz { display:none }
+}
 #ai-mind { padding:10px 12px; border:1px solid var(--hairline); border-radius:10px; background:#fcf9f1 }
 #ai-mind summary { color:var(--ink) }
 .ai-eval-row { display:flex; align-items:center; gap:10px; margin-top:10px }
