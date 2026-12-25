@@ -2,8 +2,10 @@
   "use strict";
   const chess = window.ChessPlus;
   const board = document.getElementById("board");
+  const arrowLayer = document.getElementById("board-arrows");
   const cells = new Map();
   let selected, drag, previous, options;
+  let activeArrows = [];
   const square = coord => chess.coordToAlgebraic(coord.x, coord.y);
 
   function pieceIcon(type, color) {
@@ -83,11 +85,85 @@
     setTimeout(() => ring.remove(), 420);
   }
 
+  function drawArrows() {
+    if (!arrowLayer) return;
+    arrowLayer.replaceChildren();
+    if (!activeArrows.length || !options) return;
+    const ns = "http://www.w3.org/2000/svg";
+    const defs = document.createElementNS(ns, "defs");
+    const styles = {
+      current: { color: "#2d7a46", dash: "" },
+      alt: { color: "#2563eb", dash: "18 12" }
+    };
+    for (const [kind, cfg] of Object.entries(styles)) {
+      const marker = document.createElementNS(ns, "marker");
+      marker.setAttribute("id", "arrow-head-" + kind);
+      marker.setAttribute("markerWidth", "4");
+      marker.setAttribute("markerHeight", "4");
+      marker.setAttribute("refX", "2.6");
+      marker.setAttribute("refY", "2");
+      marker.setAttribute("orient", "auto");
+      const poly = document.createElementNS(ns, "polygon");
+      poly.setAttribute("points", "0 0.4, 3.6 2, 0 3.6");
+      poly.setAttribute("fill", cfg.color);
+      marker.append(poly);
+      defs.append(marker);
+    }
+    arrowLayer.append(defs);
+
+    const flipped = Boolean(options.flipped);
+    const center = sq => {
+      const c = chess.algebraicToCoord(sq);
+      if (!c) return null;
+      const fx = flipped ? 7 - c.x : c.x;
+      const fy = flipped ? 7 - c.y : c.y;
+      return { x: fx * 100 + 50, y: fy * 100 + 50 };
+    };
+
+    for (const arrow of activeArrows) {
+      const a = center(arrow.from);
+      const b = center(arrow.to);
+      if (!a || !b) continue;
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const len = Math.hypot(dx, dy);
+      if (len < 1) continue;
+      // Shorten start/end slightly so arrow sits cleanly on piece centers
+      const ux = dx / len;
+      const uy = dy / len;
+      const sx = a.x + ux * 18;
+      const sy = a.y + uy * 18;
+      const ex = b.x - ux * 24;
+      const ey = b.y - uy * 24;
+      const cfg = styles[arrow.kind] || styles.current;
+      const line = document.createElementNS(ns, "line");
+      line.setAttribute("x1", sx.toFixed(1));
+      line.setAttribute("y1", sy.toFixed(1));
+      line.setAttribute("x2", ex.toFixed(1));
+      line.setAttribute("y2", ey.toFixed(1));
+      line.setAttribute("stroke", cfg.color);
+      line.setAttribute("stroke-opacity", "0.84");
+      line.setAttribute("stroke-width", "14");
+      line.setAttribute("stroke-linecap", "round");
+      if (cfg.dash) line.setAttribute("stroke-dasharray", cfg.dash);
+      line.setAttribute("marker-end", "url(#arrow-head-" + (styles[arrow.kind] ? arrow.kind : "current") + ")");
+      arrowLayer.append(line);
+    }
+  }
+
+  function setArrows(arrows) {
+    activeArrows = Array.isArray(arrows) ? arrows : [];
+    drawArrows();
+  }
+
   function update(next) {
     selected = null;
     drag = null;
+    const positionChanged = !previous || previous.game !== next.game || previous.length !== next.game.history.length;
     options = next;
+    if (positionChanged) activeArrows = [];
     paint();
+    drawArrows();
     const {game, flipped} = next;
     const uci = game.uciHistory.at(-1);
     const lastNotation = game.moveHistory.at(-1) || "";
@@ -155,5 +231,5 @@
     select(end);
   });
   window.addEventListener("pointercancel", () => { drag = null; });
-  window.ChessBoard = {update, pieceIcon};
+  window.ChessBoard = {update, pieceIcon, setArrows};
 }());
