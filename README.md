@@ -50,15 +50,26 @@ To directly test rule understanding, I sampled **3,200 unique middlegame boards*
 
 *ΔAcc measures how often the network predicts the right sign of the evaluation swing when a rule is toggled on the exact same board (`|Δ| ≥ 0.08`).*
 
-### Incremental dual-perspective FiLM NNUE in the browser
+### Incremental 1-layer Residual FiLM NNUE in the browser
 
-Because the five rules never change mid-search, [src/fast-search.js](src/fast-search.js) precomputes all 32 FiLM `(γ, β)` modulation tables once at model load time (zero per-node rule-hypernetwork cost) and maintains **dual White/Black Layer-1 accumulators incrementally** on `makeMove` / `unmakeMove`—including Kamikaze’s dual-piece vanishing. That speeds up neural search by **1.3×–2.87×** (up to ~224k NPS in JS) while matching from-scratch inference to `< 1e-9` across all 32 rule masks.
+Because the five rules never change mid-search, [src/fast-search.js](src/fast-search.js) precomputes all 32 FiLM `(γ, β)` modulation tables once at model load time (zero per-node rule-hypernetwork cost) and maintains **dual White/Black Layer-1 accumulators incrementally** on `makeMove` / `unmakeMove`—including Kamikaze’s dual-piece vanishing.
 
-### Does the network beat pure search at equal clock?
+### Does the network make the engine stronger? (Isolating eval quality from search depth)
 
-**No—not yet, and the reason is crisp.** In a color-balanced **62-game match** across all 31 variants at 120 ms/move (`node scripts/benchmark-film-elo.js`), `Fast + FiLM (15% blend)` scored **1W – 46L – 4D** (11 move-limit, 3/51 finished points, est. **−482 Elo**) against `Fast` plain search.
+My first 2-layer FiLM network ran a 4,096-op Layer 2 at every quiescence leaf and lost **1W–46L–4D (−482 Elo)** against plain search at 120 ms/move. To separate **evaluation quality** from **search depth**, I ran a 4-arm controlled ablation across all 31 variants (62 color-balanced games per arm, [scripts/diagnose-film-loss.js](scripts/diagnose-film-loss.js)):
 
-Every millisecond spent running Layer 2 (`64 × 64`) at quiescence leaves is a millisecond the plain engine spends searching: at equal clock, plain search runs at **~2.0M NPS** (depth 6–7) vs. **~200k NPS** (depth 4–5) with FiLM. In chaotic variants, giving up two full plies of tactical depth outweighs a 15% leaf evaluation blend. The network shines as a **fast static rule-shift intuition** inside **AI Mind**, while pure search dominates on raw clock speed.
+- At **equal depth (`d=3+Q`)**, the 15% blend was actually **+13 Elo** (`19W–17L–17D`)—the loss came from an **11× NPS drop** (`2.2M → 193k NPS`, costing −1.5 plies) plus material noise from predicting absolute scores.
+
+Switching to a **64-op single-hidden-layer Residual FiLM NNUE** (`film-residual-1l-v1` in [scripts/train_residual_film.py](scripts/train_residual_film.py), trained to predict `searchScore − staticScore` so it never injects material noise, and skipping NNUE inside nested `qsearch` captures) recovered **+501 Elo** at equal clock:
+
+| Benchmark (62 games, all 31 variants, vs. Plain) | 2-Layer FiLM (in qsearch) | **1-Layer Residual FiLM** (main-leaf) | Delta |
+| --- | ---: | ---: | ---: |
+| **Neural Search Throughput** | 193k NPS | **926k – 940k NPS** | **4.8× faster** |
+| **Equal Depth (`d=3+Q`)** | 19–17–17 (+13 Elo) | **15–9–29 (+40 Elo, 55.7%)** | **+27 Elo** |
+| **Clocked (`60 ms`): Speed-Only (`0%` effect)** | 2–43–10 (−334 Elo) | **10–20–23 (−66 Elo)** | **+268 Elo** |
+| **Clocked (`60 ms`): Full Neural** | 1–52–3 (−532 Elo) | **10–14–21 (−31 Elo)** | **+501 Elo** |
+
+At equal depth, Residual FiLM beats plain search by **+40 Elo** while keeping **74.3%** zero-shot rule-flip accuracy on unseen Friendly fire + Kamikaze combinations (`0.3665` vs `0.3961` static baseline RMSE). Under a 60 ms clock, adding the 0.35 residual eval **improves play by +35 Elo** over the speed-only control (`−66 → −31 Elo` at identical depth `4.31`), leaving just a narrow 31 Elo gap from the remaining ~2× NPS difference (`926k` vs `2.1M NPS`).
 
 ---
 

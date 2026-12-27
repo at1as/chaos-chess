@@ -29,7 +29,7 @@ self.onmessage = async ({data}) => {
     if (data.type === "counterfactual") {
       const {state, altRules, engine, moveTime = 220} = data;
       const evaluator = engine === "variant-ml-hybrid" ? await ensureModel() : null;
-      const blend = evaluator ? 0.15 : 0;
+      const blend = evaluator ? (loadedModelType === "film-residual-1l-v1" ? 0.35 : 0.15) : 0;
       const tmp = new ChessPlusFastSearch.FastSearcher();
       const cur = tmp.search(state, {
         moveTime,
@@ -84,7 +84,9 @@ self.onmessage = async ({data}) => {
       const evaluator = await ensureModel();
       if (evaluator) {
         options.fastLeafEvaluator = evaluator;
-        options.modelBlendWeight = loadedModelType === "film-res-v1" ? 0.15 : 0.10;
+        options.modelBlendWeight = loadedModelType === "film-residual-1l-v1"
+          ? 0.35
+          : (loadedModelType === "film-res-v1" ? 0.15 : 0.10);
       } else {
         fallback = true;
       }
