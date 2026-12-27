@@ -128,12 +128,22 @@
     return score;
   }
 
+  function evaluateStaticState(state) {
+    var fb = new fast.FastBoard().loadState(state);
+    var pieceVals = buildPieceValues(fb.rules);
+    return evaluateStatic(fb, pieceVals, fb.isInCheck(fb.turn));
+  }
+
   // Fast sparse MLP or Rule-Conditioned FiLM Residual evaluator directly on FastBoard (zero allocations!)
   function createFastValueEvaluator(modelSpec, options) {
     var model = modelSpec && modelSpec.model ? modelSpec.model : modelSpec;
     if (!model) return null;
     var config = options || {};
     var scoreScale = Number(config.scoreScale) || DEFAULT_MODEL_SEARCH_SCALE;
+
+    if (model.modelType === "film-residual-1l-v1") {
+      return createFastResidualFilm1LEvaluator(model, Number(model.residualScale) || 350);
+    }
 
     if (model.modelType === "film-res-v1") {
       return createFastFilmEvaluator(model, scoreScale);
@@ -183,6 +193,201 @@
 
       return atanh(clampPrediction(out)) * scoreScale;
     };
+  }
+
+  // Ultra-fast 1-layer Residual FiLM NNUE (837 -> 64 FiLM -> 1): only 64 ops per leaf!
+  function createFastResidualFilm1LEvaluator(model, residualScale) {
+    var boardWidth = model.boardInputs || 837;
+    var hidden = model.hiddenSize || model.fc1Weights.length;
+    var ruleHidden = model.ruleHiddenSize || model.ruleFc1Weights.length;
+    var filmScale = Number(model.filmScale) || 0.35;
+
+    var fc1Col = new Float64Array(boardWidth * hidden);
+    var fc1B = new Float64Array(hidden);
+    var outW = new Float64Array(hidden);
+    var outB = Number(model.outputBias) || 0;
+    var h, i;
+
+    for (h = 0; h < hidden; h += 1) {
+      fc1B[h] = Number(model.fc1Biases[h]) || 0;
+      outW[h] = Number(model.outputWeights[h]) || 0;
+      var r1 = model.fc1Weights[h];
+      for (i = 0; i < boardWidth; i += 1) {
+        fc1Col[i * hidden + h] = Number(r1[i]);
+      }
+    }
+
+    var g1Table = new Float64Array(32 * hidden);
+    var b1Table = new Float64Array(32 * hidden);
+    var rhBuf = new Float64Array(ruleHidden);
+
+    for (var mask = 0; mask < 32; mask += 1) {
+      var rf = [
+        (mask & 1) ? 1 : 0,
+        (mask & 2) ? 1 : 0,
+        (mask & 4) ? 1 : 0,
+        (mask & 8) ? 1 : 0,
+        (mask & 16) ? 1 : 0
+      ];
+      for (var rh = 0; rh < ruleHidden; rh += 1) {
+        var rSum = Number(model.ruleFc1Biases[rh]) || 0;
+        var rRow = model.ruleFc1Weights[rh];
+        for (i = 0; i < 5; i += 1) rSum += Number(rRow[i]) * rf[i];
+        rhBuf[rh] = Math.tanh(rSum);
+      }
+      var mBase = mask * hidden;
+      for (h = 0; h < hidden; h += 1) {
+        var sG1 = Number(model.ruleFc2Biases[h]) || 0;
+        var sB1 = Number(model.ruleFc2Biases[hidden + h]) || 0;
+        var wG1 = model.ruleFc2Weights[h];
+        var wB1 = model.ruleFc2Weights[hidden + h];
+        for (rh = 0; rh < ruleHidden; rh += 1) {
+          var rv = rhBuf[rh];
+          sG1 += Number(wG1[rh]) * rv;
+          sB1 += Number(wB1[rh]) * rv;
+        }
+        g1Table[mBase + h] = 1.0 + filmScale * Math.tanh(sG1);
+        b1Table[mBase + h] = filmScale * Math.tanh(sB1);
+      }
+    }
+
+    var activeBuf = new Int32Array(80);
+
+    function evalFromAcc(acc, accOffset, fb) {
+      var cr = fb.castling;
+      var turn = fb.turn;
+      var epSq = fb.epSq;
+      var mBase = (fb.rules & 31) * hidden;
+      var extraCount = 0;
+      if (turn === fast.WHITE) {
+        if (cr & fast.CASTLE_WK) activeBuf[extraCount++] = 769;
+        if (cr & fast.CASTLE_WQ) activeBuf[extraCount++] = 770;
+        if (cr & fast.CASTLE_BK) activeBuf[extraCount++] = 771;
+        if (cr & fast.CASTLE_BQ) activeBuf[extraCount++] = 772;
+        if (epSq >= 0) activeBuf[extraCount++] = 773 + epSq;
+      } else {
+        if (cr & fast.CASTLE_BK) activeBuf[extraCount++] = 769;
+        if (cr & fast.CASTLE_BQ) activeBuf[extraCount++] = 770;
+        if (cr & fast.CASTLE_WK) activeBuf[extraCount++] = 771;
+        if (cr & fast.CASTLE_WQ) activeBuf[extraCount++] = 772;
+        if (epSq >= 0) activeBuf[extraCount++] = 773 + (63 - epSq);
+      }
+
+      // Single-layer 64-op dot product!
+      var out = outB;
+      for (var hi = 0; hi < hidden; hi += 1) {
+        var sum = acc[accOffset + hi];
+        for (var j = 0; j < extraCount; j += 1) {
+          sum += fc1Col[activeBuf[j] * hidden + hi];
+        }
+        out += outW[hi] * Math.tanh(sum * g1Table[mBase + hi] + b1Table[mBase + hi]);
+      }
+      return atanh(clampPrediction(out)) * residualScale;
+    }
+
+    function evaluateResidualFilm1L(fb) {
+      var n = fast.encodeActiveCanonicalIndices(fb, activeBuf);
+      var boardN = n;
+      while (boardN > 0 && activeBuf[boardN - 1] >= boardWidth) boardN -= 1;
+      var mBase = (fb.rules & 31) * hidden;
+      var out = outB;
+      for (var hi = 0; hi < hidden; hi += 1) {
+        var sum = fc1B[hi];
+        for (var j = 0; j < boardN; j += 1) {
+          sum += fc1Col[activeBuf[j] * hidden + hi];
+        }
+        out += outW[hi] * Math.tanh(sum * g1Table[mBase + hi] + b1Table[mBase + hi]);
+      }
+      return atanh(clampPrediction(out)) * residualScale;
+    }
+
+    evaluateResidualFilm1L.isResidual = true;
+    evaluateResidualFilm1L.createAccumulator = function createAccumulator() {
+      var STACK_CAP = MAX_SEARCH_PLY + MAX_Q_DEPTH + 8;
+      var accW = new Float64Array(STACK_CAP * hidden);
+      var accB = new Float64Array(STACK_CAP * hidden);
+      var sp = 0;
+
+      function addPiece(dstW, dstB, off, p, sq, sign) {
+        var idxW = ((p - 1) << 6) | sq;
+        var idxB = ((p > 6 ? p - 7 : p + 5) << 6) | (63 - sq);
+        var baseW = idxW * hidden;
+        var baseB = idxB * hidden;
+        if (sign > 0) {
+          for (var k = 0; k < hidden; k += 1) {
+            dstW[off + k] += fc1Col[baseW + k];
+            dstB[off + k] += fc1Col[baseB + k];
+          }
+        } else {
+          for (var k2 = 0; k2 < hidden; k2 += 1) {
+            dstW[off + k2] -= fc1Col[baseW + k2];
+            dstB[off + k2] -= fc1Col[baseB + k2];
+          }
+        }
+      }
+
+      return {
+        reset: function reset(fb) {
+          sp = 0;
+          var base768 = 768 * hidden;
+          for (var k = 0; k < hidden; k += 1) {
+            var initVal = fc1B[k] + fc1Col[base768 + k];
+            accW[k] = initVal;
+            accB[k] = initVal;
+          }
+          var board = fb.board;
+          for (var sq = 0; sq < 64; sq += 1) {
+            var p = board[sq];
+            if (p !== 0) addPiece(accW, accB, 0, p, sq, 1);
+          }
+        },
+        pushMove: function pushMove(fb, move) {
+          var prevOff = sp * hidden;
+          sp += 1;
+          var nextOff = sp * hidden;
+          for (var k = 0; k < hidden; k += 1) {
+            accW[nextOff + k] = accW[prevOff + k];
+            accB[nextOff + k] = accB[prevOff + k];
+          }
+          var from = move & 63;
+          var to = (move >>> 6) & 63;
+          var promo = (move >>> 12) & 7;
+          var moved = (move >>> 20) & 15;
+          var isCastle = (move & fast.FLAG_CASTLE) !== 0;
+          var prevSp = fb.sp - 1;
+          var capPiece = fb.uCaptured[prevSp];
+          var capSq = fb.uCapSq[prevSp];
+
+          addPiece(accW, accB, nextOff, moved, from, -1);
+          if (capPiece !== 0) addPiece(accW, accB, nextOff, capPiece, capSq, -1);
+
+          if (isCastle) {
+            var rookFrom, rookTo, rookPiece;
+            if (to === 62) { rookFrom = 63; rookTo = 61; rookPiece = fast.WR; }
+            else if (to === 58) { rookFrom = 56; rookTo = 59; rookPiece = fast.WR; }
+            else if (to === 6) { rookFrom = 7; rookTo = 5; rookPiece = fast.BR; }
+            else { rookFrom = 0; rookTo = 3; rookPiece = fast.BR; }
+            addPiece(accW, accB, nextOff, rookPiece, rookFrom, -1);
+            addPiece(accW, accB, nextOff, rookPiece, rookTo, 1);
+            addPiece(accW, accB, nextOff, moved, to, 1);
+          } else if ((fb.rules & fast.RULE_KAMIKAZE) !== 0 && capPiece !== 0) {
+            // Kamikaze dual vanish
+          } else {
+            var placed = promo !== 0 ? ((moved > 6 ? 6 : 0) + promo) : moved;
+            addPiece(accW, accB, nextOff, placed, to, 1);
+          }
+        },
+        popMove: function popMove() {
+          sp -= 1;
+        },
+        evaluate: function evaluate(fb) {
+          var off = sp * hidden;
+          return evalFromAcc(fb.turn === fast.WHITE ? accW : accB, off, fb);
+        }
+      };
+    };
+
+    return evaluateResidualFilm1L;
   }
 
   function createFastFilmEvaluator(model, scoreScale) {
@@ -556,13 +761,19 @@
     return false;
   };
 
-  FastSearcher.prototype.evalLeaf = function evalLeaf(inCheck) {
+  FastSearcher.prototype.evalLeaf = function evalLeaf(inCheck, allowNn) {
     var staticScore = evaluateStatic(this.fb, this.pieceVals, inCheck);
-    if (!this.leafEval || this.blendWeight <= 0) {
+    if (!allowNn || !this.leafEval || this.blendWeight <= 0) {
       return staticScore;
     }
     var nnScore = this.nnueAcc ? this.nnueAcc.evaluate(this.fb) : this.leafEval(this.fb);
     if (!Number.isFinite(nnScore)) return staticScore;
+    if (this.leafEval.isResidual) {
+      // Bound residual so it adds strategic/rule knowledge without overpowering forced tactics
+      if (nnScore > 250) nnScore = 250;
+      else if (nnScore < -250) nnScore = -250;
+      return staticScore + Math.round(nnScore * this.blendWeight);
+    }
     if (nnScore > WIN_SCORE / 2) nnScore = WIN_SCORE / 2;
     else if (nnScore < -WIN_SCORE / 2) nnScore = -WIN_SCORE / 2;
     if (this.blendWeight >= 1) return Math.round(nnScore);
@@ -649,14 +860,18 @@
 
     var us = fb.turn;
     var inCheck = fb.isInCheck(us);
+    // For fast residual NNUE, only call NNUE at the main-search horizon (qdepth === MAX_Q_DEPTH)
+    // and skip NNUE updates/evals inside nested quiescence captures!
+    var skipQnn = Boolean(this.leafEval && this.leafEval.isResidual);
+    var allowNn = !skipQnn || qdepth === MAX_Q_DEPTH;
 
     if (qdepth <= 0 || ply >= MAX_SEARCH_PLY + MAX_Q_DEPTH) {
-      return this.evalLeaf(inCheck);
+      return this.evalLeaf(inCheck, allowNn);
     }
 
     var standPat = -WIN_SCORE;
     if (!inCheck) {
-      standPat = this.evalLeaf(false);
+      standPat = this.evalLeaf(false, allowNn);
       if (standPat >= beta) return beta;
       if (standPat > alpha) alpha = standPat;
     }
@@ -680,10 +895,10 @@
         continue;
       }
       legalCount += 1;
-      if (this.nnueAcc) this.nnueAcc.pushMove(fb, m);
+      if (this.nnueAcc && !skipQnn) this.nnueAcc.pushMove(fb, m);
 
       var score = -this.qsearch(-beta, -alpha, ply + 1, qdepth - 1);
-      if (this.nnueAcc) this.nnueAcc.popMove();
+      if (this.nnueAcc && !skipQnn) this.nnueAcc.popMove();
       fb.unmakeMove(m);
 
       if (this.timedOut) return 0;
@@ -731,7 +946,7 @@
       if (this.useQuiescence) {
         return this.qsearch(alpha, beta, ply, MAX_Q_DEPTH);
       }
-      return this.evalLeaf(inCheck);
+      return this.evalLeaf(inCheck, true);
     }
 
     // Transposition Table probe
@@ -1087,6 +1302,7 @@
     WIN_SCORE: WIN_SCORE,
     MATE_THRESHOLD: MATE_THRESHOLD,
     FastSearcher: FastSearcher,
+    evaluateStaticState: evaluateStaticState,
     createFastValueEvaluator: createFastValueEvaluator,
     computeHistoryHashes: computeHistoryHashes,
     searchPosition: searchPosition,

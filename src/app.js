@@ -558,7 +558,7 @@
       $("eval-fill").style.width = pct.toFixed(1) + "%";
       $("eval-score").textContent = formatEval(t.score, t.turn);
       const npsText = t.nps ? (t.nps >= 1000000 ? (t.nps / 1000000).toFixed(2) + "M" : Math.round(t.nps / 1000) + "k") + " nps" : "";
-      const modelTag = t.modelType === "film-res-v1" ? "FiLM NN" : t.modelType ? "MLP NN" : "Search";
+      const modelTag = (t.modelType === "film-res-v1" || t.modelType === "film-residual-1l-v1") ? "FiLM NN" : t.modelType ? "MLP NN" : "Search";
       const pvText = t.pv && t.pv.length ? " · PV: " + t.pv.slice(0, 4).join(" ") : "";
       $("ai-telemetry").textContent = "Depth " + t.depth + (npsText ? " · " + npsText : "") + " · " + modelTag + pvText;
     } else {
